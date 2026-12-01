@@ -45,9 +45,11 @@ export const GAME = { startGold: 220, income: 1, townIncome: 1.3, townDecay: .08
 // targets: a cuántos enemigos distintos dispara cada arquero en cada andanada
 export const WALL_LV = { cost: [0, 150, 260, 420], dmg: [1, 1.3, 1.6, 2], range: [0, 1, 2, 3], cd: [1, .9, .8, .7], targets: [2, 2, 3, 4] };
 // dificultad: fácil usa la IA simple con menos oro; normal, la IA smart con el mismo oro que el jugador; difícil decide más a menudo, concentra el fuego, contrarresta casi siempre,
-// mejora antes sus pueblos, retira antes a sus heridos y tiene un 12 % más de oro (sin eso empataba con normal en la simulación)
+// mejora antes sus pueblos y retira antes a sus heridos, con el mismo oro que el jugador. Además elige objetivos según la defensa que ha visto
+// (weigh: cuánto pesa esa defensa frente al camino), repliega a las tropas que pelean en clara desventaja (regroup: a partir de cuántas veces su fuerza)
+// y ataca siempre en masa (mass). Sin el 12 % de oro extra que tenía antes, gana a normal lo mismo que antes con él (docs/balance.md)
 // plan: segundos entre decisiones de la IA smart · focus: cada tropa elige objetivo en vez de atacar al más cercano
-export const DIFF = { easy: { inc: .7, attackAt: 7, hero: false, brain: 'simple', label: 'FÁCIL' }, normal: { inc: 1, attackAt: 6, hero: true, brain: 'smart', plan: 1, focus: false, label: 'NORMAL' }, hard: { inc: 1.12, attackAt: 5, hero: true, brain: 'smart', plan: .5, focus: true, counter: .9, eco: .7, retreat: .38, label: 'DIFÍCIL' } };
+export const DIFF = { easy: { inc: .7, attackAt: 7, hero: false, brain: 'simple', label: 'FÁCIL' }, normal: { inc: 1, attackAt: 6, hero: true, brain: 'smart', plan: 1, focus: false, label: 'NORMAL' }, hard: { inc: 1, attackAt: 5, hero: true, brain: 'smart', plan: .5, focus: true, counter: .9, eco: .7, retreat: .38, weigh: .4, regroup: 2.5, mass: true, label: 'DIFÍCIL' } };
 // sitios: fortalezas, cuarteles, salones de héroes (ALT) y templos (TEMP) de cada bando; después, los pueblos
 // jugadores en la partida (2 a 5) y posición de cada edificio en spots: castillos, cuarteles, salones de héroes y templos (uno por jugador), y después los pueblos
 export let NP = 2;

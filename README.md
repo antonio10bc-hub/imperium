@@ -38,7 +38,7 @@ Juego de estrategia en tiempo real con estética voxel (Three.js por CDN), sin d
 - Cada líder rival tiene nombre (Aníbal, Escipión, Gengis…) y una personalidad al azar que se anuncia al empezar: **agresivo**, **mercader**, **defensivo** (guarnición y muralla pronto) o **relámpago** (ataca muy pronto, con jinetes). Cambia cuándo ataca, cuánto invierte y cuándo trae asedio.
 - La ciudadela central es más grande (con más colosos alrededor) y su círculo de conquista también.
 - Interfaz: presentación de la partida (duelo de civilizaciones con viaje de cámara; un clic la salta), pantalla final con gráfica de pueblos y tropas, tabla por bando, héroe más valioso, momentos clave y **revancha**; cajas de ayuda en botones y edificios; flechas en el borde hacia los ataques fuera de la vista (se pueden pulsar); barra de territorio con el color de cada rival y destellos al ganar o perder pueblos; rótulos flotantes que no se pisan.
-- IA rival: en fácil, la IA simple con menos oro; en normal y difícil, una IA sin trampas (mismo oro que tú, solo sabe lo que ven sus tropas) que contrarresta tu ejército, defiende sus pueblos, cura a sus heridos y concentra fuerzas. En difícil decide más a menudo y concentra el fuego.
+- IA rival: en fácil, la IA simple con menos oro; en normal y difícil, una IA sin trampas (mismo oro que tú, solo sabe lo que ven sus tropas) que contrarresta tu ejército, defiende sus pueblos, cura a sus heridos y concentra fuerzas. En difícil decide más a menudo, concentra el fuego, ataca en masa donde ha visto menos defensa y repliega a las tropas que pelean en clara desventaja, sin oro extra.
 - **ESC** (o el botón ☰) abre el menú de pausa: continuar, reiniciar el mismo mapa, rendirse o volver al menú principal.
 - El héroe aparece a la izquierda con sus tropas asignadas (hasta 50), que forman delante de él en bloque, línea o cuña.
 
@@ -57,7 +57,7 @@ Tras `npm install` (solo herramientas de desarrollo) y `npm run build`:
 
 - `npm run check`: revisa los módulos de `src/` (importaciones sin usar, nombres sin importar, exportaciones que no existen).
 - `npm run smoke`: juega IA contra IA en cada geografía con Chrome sin ventana y falla si hay algún error (`-- --geo=canon,lago --min=4 --size=g`).
-- `npm run balance`: simulación de equilibrio IA contra IA (civilizaciones, geografías, dificultad y personalidades); deja el informe en `docs/balance.md` (`-- --rounds=2 --workers=3`; `THREE=` y `GAME=` para usarlo sin conexión).
+- `npm run balance`: simulación de equilibrio IA contra IA (civilizaciones, geografías, dificultad y personalidades); deja el informe en `docs/balance.md` (`-- --rounds=2 --workers=3`; `--only=pos --geos=bosque,helado --seeds=12` mide solo la ventaja de posición y `--duels=normal-hard` elige los duelos de dificultad; `GAME=` usa otra copia del juego).
 - `npm run bench`: mapa grande con 200 tropas peleando; mide el paso de simulación y los fotogramas por segundo (`-- --units=300 --geo=helado`).
 
 ## Notas técnicas (rendimiento)

@@ -443,20 +443,20 @@ export const CIVS = CIV.list;
 // Ventaja propia de cada civilización (el resto de reglas es común). unit: por tipo de tropa, mul multiplica y add suma estadísticas;
 // income multiplica el oro de sus pueblos, capture la velocidad de conquista y chargeCd son los segundos entre cargas del héroe
 export const BONUS = {
-  roma: { name: 'LEGIONES', text: 'espadas con +25 % de vida y +5 % de daño', unit: { sword: { mul: { hp: 1.25, dmg: 1.05 } } } },
+  roma: { name: 'LEGIONES', text: 'espadas con +25 % de vida y +10 % de daño', unit: { sword: { mul: { hp: 1.25, dmg: 1.1 } } } },
   cartago: { name: 'COMERCIO', text: 'sus pueblos dan +25 % de oro', income: 1.25 },
   china: { name: 'BALLESTAS', text: 'arqueros con +2 de alcance', unit: { bow: { add: { range: 2 } } } },
-  mexica: { name: 'GUERRA FLORIDA', text: 'conquistan pueblos un 45 % más rápido', capture: 1.45 },
+  mexica: { name: 'GUERRA FLORIDA', text: 'conquistan pueblos un 35 % más rápido', capture: 1.35 },
   egipto: { name: 'CARROS', text: 'jinetes un 10 % más rápidos y con +10 % de daño', unit: { horse: { mul: { speed: 1.1, dmg: 1.1 } } } },
-  galos: { name: 'FURIA', text: 'espadas con +20 % de daño y carga del héroe cada 14 s', unit: { sword: { mul: { dmg: 1.2 } } }, chargeCd: 14 },
-  grecia: { name: 'FALANGE', text: 'espadas con +12 % de vida, pero un 10 % más lentas', unit: { sword: { mul: { hp: 1.12, speed: .9 } } } },
+  galos: { name: 'FURIA', text: 'espadas con +25 % de daño y carga del héroe cada 14 s', unit: { sword: { mul: { dmg: 1.25 } } }, chargeCd: 14 },
+  grecia: { name: 'FALANGE', text: 'espadas con +8 % de vida, pero un 10 % más lentas', unit: { sword: { mul: { hp: 1.08, speed: .9 } } } },
   vikingos: { name: 'SAQUEO', text: 'espadas con +5 % de daño y conquistan pueblos un 25 % más rápido', unit: { sword: { mul: { dmg: 1.05 } } }, capture: 1.25 },
   persia: { name: 'INMORTALES', text: 'espadas y arqueros con +15 % de vida', unit: { sword: { mul: { hp: 1.15 } }, bow: { mul: { hp: 1.15 } } } },
   mongoles: { name: 'ESTEPA', text: 'jinetes un 25 % más rápidos y con +8 % de vida', unit: { horse: { mul: { speed: 1.25, hp: 1.08 } } } },
-  japon: { name: 'BUSHIDO', text: 'jinetes con +25 % de vida y +5 % de daño', unit: { horse: { mul: { hp: 1.25, dmg: 1.05 } } } },
+  japon: { name: 'BUSHIDO', text: 'jinetes con +25 % de vida y +10 % de daño', unit: { horse: { mul: { hp: 1.25, dmg: 1.1 } } } },
   desubicados: { name: 'CAPITAL', text: 'sus pueblos dan +15 % de oro y las motos van un 10 % más rápido', income: 1.15, unit: { horse: { mul: { speed: 1.1 } } } },
 };
-export const bonusOf = side => (side === 0 || side === 1) ? BONUS[civOf(side).id] || {} : {};
+export const bonusOf = side => side >= 0 && side < NEU ? BONUS[civOf(side).id] || {} : {};   // todos los jugadores (antes, solo los dos primeros: con 3 a 5, el resto iba sin ventaja)
 // estadísticas de una tropa con la ventaja de su civilización (los neutrales usan las comunes)
 const defCache = new Map();
 export function defOf(side, type) {

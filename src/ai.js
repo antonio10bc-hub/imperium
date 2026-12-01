@@ -26,17 +26,17 @@ export function targetBase(side, from) {
   return best;
 }
 // valor aproximado de cada tropa para medir fuerzas (coste, con algo de peso al héroe)
-const WORTH = { sword: 40, bow: 55, horse: 80, harcher: 70, titan: 150, hero: 260, god: 400, cart: 0 };
+const WORTH = { sword: 40, bow: 55, horse: 80, harcher: 70, titan: 150, hero: 260, god: 400, cart: 0, ram: 60, catapult: 90 };   // el asedio pelea poco (antes faltaba y dejaba las cuentas en NaN)
 const worth = u => WORTH[u.type] * (.35 + .65 * u.hp / u.maxHp) * (1 + u.rank * .15);
 const COUNTER = { sword: 'bow', bow: 'horse', horse: 'sword', harcher: 'horse', titan: 'bow' };   // qué tropa vence a cada una
 const AI_VISION = 15, AI_MEMORY = 45;   // casillas a las que ve la IA y segundos que recuerda lo visto
 
 // personalidad del líder rival (al azar en cada partida): cuándo ataca, cuánto invierte en pueblos y murallas, si deja guarnición y cuándo trae asedio
 export const PERSONAS = {
-  agresivo: { name: 'AGRESIVO', attack: -1, up: 1.5, siegeAt: 240, garrison: 0, horse: 0, wall: 600 },   // wall: a partir de qué segundo ahorra para mejorar la muralla
+  agresivo: { name: 'AGRESIVO', attack: -1, up: 1.25, siegeAt: 300, garrison: 0, horse: 0, wall: 600 },   // wall: a partir de qué segundo ahorra para mejorar la muralla
   mercader: { name: 'MERCADER', attack: 3, up: .55, siegeAt: 480, garrison: .15, horse: 0, wall: 300 },
   defensivo: { name: 'DEFENSIVO', attack: 2, up: 1, siegeAt: 560, garrison: .35, horse: 0, wall: 100 },
-  relampago: { name: 'RELÁMPAGO', attack: -2, up: 1.7, siegeAt: 360, garrison: 0, horse: .45, wall: 720 },
+  relampago: { name: 'RELÁMPAGO', attack: -2, up: 1.7, siegeAt: 360, garrison: 0, horse: .35, wall: 720 },
 };
 const LEADERS = { roma: 'ESCIPIÓN', cartago: 'ANÍBAL', china: 'LIU BANG', mexica: 'MOCTEZUMA', egipto: 'RAMSÉS', galos: 'VERCINGETÓRIX', grecia: 'LEÓNIDAS', vikingos: 'RAGNAR', persia: 'CIRO', mongoles: 'GENGIS', japon: 'NOBUNAGA', desubicados: 'EL CEO' };
 export const leaderOf = sd => LEADERS[civOf(sd).id] || 'EL CAUDILLO';
@@ -173,8 +173,12 @@ function smartPlan(A) {
   // --- objetivos que evita: donde ha visto más defensa de la que su ejército puede romper
   A.blocked = new Set();
   for (let t = TOWN0; t < spots.length; t++) { const s = spots[t]; if (s.owner === side) continue; const d = memNear(A, s.x, s.z, 14) + (s.owner >= 0 && s.owner !== side ? 60 * s.lvl : 0); if (d > myW * .7 && !off(A, 'block')) A.blocked.add(t); }
+  // --- objetivos (difícil): suma al camino la defensa que ha visto y resta el valor del pueblo (los mejorados del rival valen más),
+  // para atacar donde el rival no está en vez de siempre al más cercano
+  if (Df.weigh) { A.tCost = A.tCost || [];
+    for (let t = TOWN0; t < spots.length; t++) { const s = spots[t]; A.tCost[t] = s.owner === side ? 0 : memNear(A, s.x, s.z, 16, 20) * Df.weigh - (s.owner >= 0 ? 12 + 10 * s.lvl : 0); } }
   // postura: defender si la fortaleza está en peligro; si no, atacar con lo que haya (como la IA original)
-  A.concentrate = !off(A, 'conc') && foeW > myW * .4;   // con un ejército rival a la vista, todos al mismo objetivo en vez de repartirse
+  A.concentrate = !off(A, 'conc') && (Df.mass || foeW > myW * .4);   // mass (difícil): siempre en masa, para ganar cada choque por número   // con un ejército rival a la vista, todos al mismo objetivo en vez de repartirse
   const baseThreat = memNear(A, spots[homeOf(side)].x, spots[homeOf(side)].z, 18, 6);
   if (baseThreat > myW * .7 && baseThreat > 0) A.stance = 'defend';
   else if (mine.length >= Math.max(3, Df.attackAt + P.attack) || (mine.length >= 2 && spots.some(s => s.kind === 'town' && s.owner === -1))) A.stance = 'attack';
@@ -226,8 +230,14 @@ function smartUnit(u, dt, A) {
   if (u.leader) return escortUnit(u, dt);
   if (u.aiJob && aiJobStep(u, dt)) return;
   const side = u.side, k = u.hp / u.maxHp;
-  if (k < (A.Df.retreat ?? .3) && u.type !== 'hero') u.retreat = true; else if (k > .85) u.retreat = false;
+  if (u.fallBack > 0) u.fallBack -= dt;
+  if (k < (A.Df.retreat ?? .3) && u.type !== 'hero') u.retreat = true; else if (k > .85 && !(u.fallBack > 0)) u.retreat = false;
   if ((u.think -= dt) <= 0) { u.think = .3; const r = u.retreat ? 1.8 : u.def.aggro; u.enemy = A.Df.focus && !u.retreat ? pickTarget(u, r) : nearestEnemy(u, r); }
+  if (A.Df.regroup && !u.retreat && !u.def.siege && u.type !== 'god' && (u.fallT = (u.fallT ?? 0) - dt) <= 0 && alive(u.enemy) && A.roles.get(u) == null) {   // difícil: no se deja aplastar
+    u.fallT = 1.5; let mw = 0, fw = 0;
+    for (const o of UGRID.near(u.pos.x, u.pos.z, 11, _seen)) { if (o.side === side) mw += worth(o); else if (o.side < NEU || o.raid === side) fw += worth(o); }
+    if (fw > mw * A.Df.regroup) { u.retreat = true; u.fallBack = 6; u.healT = 0; u.enemy = null; }   // 6 s de vuelta al sitio propio más cercano
+  }
   if (alive(u.enemy) && strike(u, u.enemy, dt)) return;
   if (u.retreat && off(A, 'heal')) { const h = spots[homeOf(side)]; spreadTo(u, h.x, h.z, fields[homeOf(side)], 3.5, 1.15, dt); return; }
   if (u.retreat) {   // a curarse al sitio propio más cercano por camino (no siempre a la fortaleza)
@@ -249,8 +259,8 @@ function smartUnit(u, dt, A) {
   if ((u.aiReT = (u.aiReT ?? 0) - dt) <= 0 || !valid(u.aiT)) {
     u.aiReT = 5 + (u.rid * 5 | 0); u.armyN = units.filter(o => o.side === side && o.type !== 'hero').length;
     let bt = -1, bv = 1e9, st = -1, sv = 1e9;
-    for (let t = TOWN0; t < spots.length; t++) if (valid(t)) { const v = fields[t][u.node]; if (v < bv) { st = bt; sv = bv; bt = t; bv = v; } else if (v < sv) { st = t; sv = v; } }
-    u.aiT = u.rid < .5 && st >= 0 && sv < bv * 2.5 + 20 && !A.concentrate ? st : bt; u.aiV = u.aiT === st ? sv : bv;
+    for (let t = TOWN0; t < spots.length; t++) if (valid(t)) { const v = fields[t][u.node] + (A.tCost?.[t] || 0); if (v < bv) { st = bt; sv = bv; bt = t; bv = v; } else if (v < sv) { st = t; sv = v; } }
+    u.aiT = u.rid < .5 && st >= 0 && sv < bv * 2.5 + 20 && !A.concentrate ? st : bt; u.aiV = u.aiT >= 0 ? fields[u.aiT][u.node] : 1e9;
   }
   const bs = spots[u.aiT];
   if (bs && (u.aiV < 90 || u.type !== 'hero')) spreadTo(u, bs.x, bs.z, fields[u.aiT], 0, 0, dt, capR(bs) - .8);
