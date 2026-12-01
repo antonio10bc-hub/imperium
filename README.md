@@ -57,6 +57,7 @@ Tras `npm install` (solo herramientas de desarrollo) y `npm run build`:
 - `npm run check`: revisa los módulos de `src/` (importaciones sin usar, nombres sin importar, exportaciones que no existen).
 - `npm run smoke`: juega IA contra IA en cada geografía con Chrome sin ventana y falla si hay algún error (`-- --geo=canon,lago --min=4 --size=g`).
 - `npm run balance`: simulación de equilibrio IA contra IA (civilizaciones, geografías, dificultad y personalidades); deja el informe en `docs/balance.md` (`-- --rounds=2 --workers=3`; `THREE=` y `GAME=` para usarlo sin conexión).
+- `npm run audio`: renderiza a WAV en `audio-out/` todos los efectos, el ambiente y la música de cada civilización (calma y batalla), con su pico y volumen; `-- --check` solo comprueba que todo suena y nada satura. Qué suena y por qué: [docs/audio-bible.md](docs/audio-bible.md).
 - `npm run bench`: mapa grande con 200 tropas peleando; mide el paso de simulación y los fotogramas por segundo (`-- --units=300 --geo=helado`).
 
 ## Notas técnicas (rendimiento)

@@ -1,5 +1,5 @@
 // Interfaz: barra superior, héroes, panel de selección y herramientas.
-import { ac, audio, master, sfx, startMenuMusic, startMusic } from './audio.js';
+import { ac, audio, master, setVolumes, sfx, startMenuMusic, startMusic } from './audio.js';
 import { SHAPES } from './behavior.js';
 import { civOf, uname } from './civs.js';
 import { assign, repairGates } from './combat.js';
@@ -297,6 +297,11 @@ export function init() {
   $('mSurrender').addEventListener('click', () => { track('menu_surrender'); endGame(false, true); });
   $('mQuit').addEventListener('click', () => { track('menu_quit'); newGame(1 + Math.floor(Math.random() * 99999)); });
   const sndLabel = () => { $('snd').textContent = '♪ ' + (S.soundOn ? 'SÍ' : 'NO'); const m = $('sndMenu'); if (m) m.textContent = '♪ SONIDO: ' + (S.soundOn ? 'SÍ' : 'NO'); };
+  // volumen de la música y de los efectos (pausa): de 0 a 10, se oye al moverlo y se recuerda
+  for (const [id, key, probe] of [['volMus', 'musVol', null], ['volSfx', 'sfxVol', 'select']]) {
+    const el = $(id); if (!el) continue; el.value = Math.round(S[key] * 10); $(id + 'N').textContent = el.value;
+    el.addEventListener('input', () => { S[key] = el.value / 10; $(id + 'N').textContent = el.value; setVolumes(); if (probe) sfx(probe); try { localStorage.setItem('imperium-vol', JSON.stringify([S.musVol, S.sfxVol])); } catch (e) {} });
+  }
   sndLabel(); $('sndMenu')?.addEventListener('click', () => $('snd').click());   // el mismo interruptor en el menú principal
   $('snd').addEventListener('click', () => { S.soundOn = !S.soundOn; sndLabel(); try { localStorage.setItem('imperium-sound', S.soundOn ? '1' : '0'); } catch (e) {} if (S.soundOn && state === 'play') startMusic(); else if (S.soundOn && state === 'menu') startMenuMusic(); if (audio()) master.gain.setTargetAtTime(S.soundOn ? .9 : 0, ac.currentTime, .05); });
 }

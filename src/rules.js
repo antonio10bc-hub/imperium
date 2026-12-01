@@ -123,8 +123,8 @@ function updateCycle(dt) {
     if ((c.fx = (c.fx ?? 0) - dt) <= 0) { c.fx = .3; for (const m of g.marks || []) if (exploredAt(m.x, m.z)) burst(new THREE.Vector3(m.x + (Math.random() - .5) * 6, HM[idx(m.x | 0, m.z | 0)] + .4, m.z + (Math.random() - .5) * 6), [0xffffff, 0xbfe4f4, 0x5fb0d4], 3, 1.5, 2.5, .5, .18); } }   // espuma: el agua sube
   if (c.t > 0) return;
   if (c.phase === 'open') { c.phase = 'warn'; c.t = 10; toast(tx.warn, 'bad'); const m = g.marks?.find(q => exploredAt(q.x, q.z)) || g.marks?.[0]; if (m) scenEvent(m.x, m.z, false); }
-  else if (c.phase === 'warn') { c.phase = 'closed'; c.t = R.on.tides ? 45 : 60; setGate(g, false); toast(tx.close, 'bad'); for (const m of g.marks || []) if (exploredAt(m.x, m.z)) { burst(new THREE.Vector3(m.x, HM[idx(m.x | 0, m.z | 0)] + .6, m.z), [0xffffff, 0xbfe4f4, 0x5fb0d4], 16, 3, 4, .8, .24); plume(new THREE.Vector3(m.x, 1, m.z), 0xe8f0f8, 1.2, 1.2, 1, -.3); } }
-  else { c.phase = 'open'; c.t = (R.on.tides ? 100 : 130) + Math.random() * 40; setGate(g, true); toast(tx.open, 'good'); }
+  else if (c.phase === 'warn') { c.phase = 'closed'; c.t = R.on.tides ? 45 : 60; setGate(g, false); toast(tx.close, 'bad'); sfx('tide'); for (const m of g.marks || []) if (exploredAt(m.x, m.z)) { burst(new THREE.Vector3(m.x, HM[idx(m.x | 0, m.z | 0)] + .6, m.z), [0xffffff, 0xbfe4f4, 0x5fb0d4], 16, 3, 4, .8, .24); plume(new THREE.Vector3(m.x, 1, m.z), 0xe8f0f8, 1.2, 1.2, 1, -.3); } }
+  else { c.phase = 'open'; c.t = (R.on.tides ? 100 : 130) + Math.random() * 40; setGate(g, true); toast(tx.open, 'good'); sfx('tide'); }
 }
 
 // ---------- puentes ----------
@@ -189,7 +189,8 @@ export function hitBridge(u, b, dt) {
   u.fwd.set(b.x - u.pos.x, 0, b.z - u.pos.z).normalize();
   if (u.cd > 0) return;
   u.cd = u.def.cd; u.lunge = 1;
-  if (lastBridge(b)) { if (u.side === 0 && !b.toldLast) { b.toldLast = true; toast('ES EL ÚLTIMO PUENTE: NO SE PUEDE DERRIBAR', 'bad', b); } u.order = null; return; }
+  if (lastBridge(b)) { if (u.side === 0 && !b.toldLast) { b.toldLast = true; toast('ES EL ÚLTIMO PUENTE: NO SE PUEDE DERRIBAR', 'bad', b); sfx('deny'); } u.order = null; return; }
+  if (exploredAt(b.x, b.z)) sfx('gateHit', 0, u.type === 'ram' ? 'big' : '');
   b.hitAt = performance.now(); if (b.hitAt - (b.warnAt || -1e9) > 10000 && exploredAt(b.x, b.z)) { b.warnAt = b.hitAt; scenEvent(b.x, b.z, true); }
   b.hp -= u.def.dmg * (RANGED(u.type) ? .35 : 1) * (u.type === 'hero' || u.type === 'god' || u.type === 'titan' ? 1.5 : 1);
   burst(new THREE.Vector3(ex + (b.x - ex) * .1, b.hb + .6, b.z + (Math.random() - .5) * 2), b.style === 'rope' ? [0x8a5a34, 0xc8b080] : [0xb0aca0, 0x8e8a80, 0x8a5a34], 3, 2, 3, .5, .16);
@@ -216,7 +217,7 @@ function updateFortBridge(b, dt) {
     else if (!here[sd]) b.cap[sd] = Math.max(0, b.cap[sd] - dt / 10);
   if (b.owner < 0 || (b.towerCd -= dt) > 0) return;
   let best = null, bd = 13; for (const u of UGRID.near(b.x, b.z, 13, _near)) if (u.side !== b.owner) { const d = Math.hypot(u.pos.x - b.x, u.pos.z - b.z); if (d < bd) { bd = d; best = u; } }
-  if (best) { b.towerCd = 1.2; shoot(b.tower, best.pos, 0); damage({ side: b.owner, vis: true, def: {} }, best, 10); }
+  if (best) { b.towerCd = 1.2; shoot(b.tower, best.pos, 0); if (exploredAt(b.x, b.z)) sfx('volley'); damage({ side: b.owner, vis: true, def: {} }, best, 10); }
 }
 // animación (cada fotograma): trozos que caen, puentes que se hunden y el colgante que se balancea
 export function rulesFrame(dt) {
@@ -235,7 +236,7 @@ function updateIce(dt) {
   for (let k = R.breaks.length - 1; k >= 0; k--) {
     const b = R.breaks[k]; b.t -= dt;
     if (b.phase === 'crack') { if ((b.fx = (b.fx ?? 0) - dt) <= 0) { b.fx = .15; burst(new THREE.Vector3(b.x + Math.random() * 8 - 4, 1.1, b.z + Math.random() * 8 - 4), [0xffffff, 0xbcd8e8], 3, 2, 2, .4, .16); }
-      if (b.t <= 0) { b.phase = 'broken'; b.t = 90; b.gate = { cells: b.cells, open: true, layer: waterLayer(b.cells, 0x3a7aa8) }; setGate(b.gate, false, true); burst(new THREE.Vector3(b.x, 1.2, b.z), [0xffffff, 0xbcd8e8, 0x3a7aa8], 40, 4, 5, 1, .26); sfx('lost'); } }
+      if (b.t <= 0) { b.phase = 'broken'; b.t = 90; b.gate = { cells: b.cells, open: true, layer: waterLayer(b.cells, 0x3a7aa8) }; setGate(b.gate, false, true); burst(new THREE.Vector3(b.x, 1.2, b.z), [0xffffff, 0xbcd8e8, 0x3a7aa8], 40, 4, 5, 1, .26); sfx('iceBreak'); } }
     else if (b.t <= 0) { setGate(b.gate, true); world.remove(b.gate.layer); b.gate.layer.geometry.dispose(); b.gate.layer.material.dispose(); R.breaks.splice(k, 1); }
   }
   if ((R.iceT = (R.iceT ?? 0) - dt) > 0) return; R.iceT = .5; R.iceRisk = [];
@@ -265,7 +266,7 @@ function updateTreasures() {
     const u = UGRID.near(t.x, t.z, 1.8, _near).find(o => o.side < NEU && Math.hypot(o.pos.x - t.x, o.pos.z - t.z) < 1.8); if (!u) continue;
     t.taken = true; t.g.visible = false; sideState[u.side].gold += t.value || TREASURE;
     burst(new THREE.Vector3(t.x, t.y + .5, t.z), [0xffd23f, 0xffffff, 0xe8c870], 24, 3, 5, 1, .22);
-    toast(u.side === 0 ? `¡TESORO ENCONTRADO! +${t.value || TREASURE} ORO` : 'EL RIVAL HA ENCONTRADO UN TESORO', u.side === 0 ? 'good' : 'bad', t); if (u.side === 0) sfx('capture');
+    toast(u.side === 0 ? `¡TESORO ENCONTRADO! +${t.value || TREASURE} ORO` : 'EL RIVAL HA ENCONTRADO UN TESORO', u.side === 0 ? 'good' : 'bad', t); if (u.side === 0) sfx('treasure');
   }
 }
 export const TREASURE = 80;
@@ -289,11 +290,13 @@ function updateJobs(dt) {
     if (!near) continue;
     j.t += dt;
     if ((j.fx = (j.fx ?? 0) - dt) <= 0) { j.fx = .3; burst(new THREE.Vector3(j.x + Math.random() * 3 - 1.5, j.y + .4, j.z + Math.random() * 3 - 1.5), [0x8a5a34, 0x2f5a35, 0xc8a070], 3, 2, 3, .5, .14); }
+    if ((j.ch = (j.ch ?? 0) - dt) <= 0) { j.ch = .55 + Math.random() * .2; if (exploredAt(j.x, j.z)) sfx('chop', j.side === 0 ? 0 : 1); }   // hachazos mientras se tala
     if (j.t >= j.need) {
       removeTrees(j.cells); refreshCells(j.cells); refreshFields(); R.jobs.splice(k, 1);
       if (R.cover) for (const c of j.cells) R.cover[c] = 1;
       burst(new THREE.Vector3(j.x, j.y + 1, j.z), [0x8a5a34, 0x2f5a35], 20, 3, 4, .8, .2);
-      if (j.side === 0) { toast('BOSQUE TALADO: HAY UN PASO NUEVO', 'good', j); sfx('capture'); }
+      if (j.side === 0) toast('BOSQUE TALADO: HAY UN PASO NUEVO', 'good', j);
+      if (exploredAt(j.x, j.z)) sfx('treeFall', j.side === 0 ? 0 : 1);
     }
   }
 }
@@ -325,7 +328,7 @@ function updateThirst() {
   for (const u of units) {
     if (u.dead || u.side >= NEU || u.type === 'god' || R.wet[u.node] || (roadCell && roadCell[u.node])) continue;
     if (u.hp > u.maxHp * .3) { u.hp = Math.max(u.maxHp * .3, u.hp - 1.5); if ((u.thirstFx = (u.thirstFx ?? 0) - 1) <= 0) { u.thirstFx = 3; plume(u.pos.clone().setY(u.pos.y + 2), 0xe8d8a0, .18, .8, 1.2, -.4); } }
-    if (u.side === 0 && !R.thirstTold) { R.thirstTold = true; toast('TUS TROPAS PASAN SED LEJOS DEL AGUA: PIERDEN VIDA', 'bad', u.pos); }
+    if (u.side === 0 && !R.thirstTold) { R.thirstTold = true; toast('TUS TROPAS PASAN SED LEJOS DEL AGUA: PIERDEN VIDA', 'bad', u.pos); sfx('thirst'); }
   }
 }
 
@@ -381,7 +384,7 @@ function updateRock(dt) {
   const p = r.to; r.m.position.set(p.x, p.y + .9, p.z); r.m.rotation.set(.2, Math.random() * 6, -.15);   // se queda clavada donde cae
   burst(p.clone().setY(p.y + 1), [0xff7a1a, 0xffc83a, 0x3a3034, 0x6a6266], 60, 8, 9, 1.4, .45, true);
   for (let k = 0; k < 10; k++) { const a = k / 10 * 6.28; plume(p.clone().add(new THREE.Vector3(Math.cos(a) * 3, 1, Math.sin(a) * 3)), 0x56565c, 2.4, 2.4, 1.6, -.4, true); }
-  sfx('rumble');
+  sfx('impact');
   for (const u of UGRID.near(p.x, p.z, ROCK_R, _near)) if (Math.hypot(u.pos.x - p.x, u.pos.z - p.z) < ROCK_R) damage({ side: NEU, vis: u.vis, def: {} }, u, ROCK_DMG);
 }
 // ---------- tsunami (costa) ----------
@@ -412,7 +415,7 @@ function updateTsunami(dt) {
   }
   if (T.t > 0) return;
   if (T.phase === 'calm') { T.phase = 'warn'; T.t = TSU.warn; sfx('rumble'); scenEvent(MW / 2, MD * .7, true); }
-  else if (T.phase === 'warn') { T.phase = 'wave'; T.t = TSU.in + TSU.hold + TSU.out; T.n++; sfx('rumble'); }
+  else if (T.phase === 'warn') { T.phase = 'wave'; T.t = TSU.in + TSU.hold + TSU.out; T.n++; sfx('wave'); }
   else { T.phase = 'calm'; T.t = 220 + Math.random() * 100; if (R.tsuMesh) R.tsuMesh.g.visible = false; }
 }
 

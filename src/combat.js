@@ -43,7 +43,7 @@ export function damage(att, tgt, dmg) {
   if (tgt.side === 0 || att.side === 0) lastCombat = elapsed;
   if (tgt.vis) floatText(tgt.pos.clone().setY(tgt.pos.y + (tgt.type === 'hero' ? 3.6 : 2.3)), '-' + dmg, tgt.side === 0 ? '#d83a4a' : '#ffffff', 8);
   if (tgt.side === 0 && !tgt.vis) raiseAlarm(tgt.pos, tgt.type === 'hero' ? '¡ATACAN A TU HÉROE!' : '¡ATACAN A TUS TROPAS!');
-  if (att.vis || tgt.vis) sfx('hit');
+  if (att.vis || tgt.vis) sfx('hit', 0, hitKind(att));
   if (tgt.hp <= 0 && !tgt.dead) kill(tgt, att);
   else if (tgt.side === 0 && att.pos && !att.dead && att.side !== 0) provoke(tgt, att);
 }
@@ -87,15 +87,16 @@ export function kill(u, by) {
   if (by?.side != null) {
     const b = u.bounty ?? (u.type === 'hero' ? 60 : GAME.bounty); if (sideState[by.side]) sideState[by.side].gold += b;
     if (u.caravan && by.side < NEU) toast(by.side === 0 ? `¡CARRO DE LA CARAVANA SAQUEADO! +${b} ORO` : 'EL RIVAL HA SAQUEADO UN CARRO DE LA CARAVANA', by.side === 0 ? 'good' : 'bad', u.pos);
-    if (by.side === 0) floatText(u.pos.clone().setY(u.pos.y + 2.8), '+' + b + ' ORO', '#e8c870', 9);
+    if (by.side === 0) { floatText(u.pos.clone().setY(u.pos.y + 2.8), '+' + b + ' ORO', '#e8c870', 9); if (u.caravan) sfx('loot'); }
     if (by.kills != null && !by.dead) { by.kills += u.type === 'hero' ? 3 : 1; promote(by); }
   }
-  if (u.vis) sfx('die');
+  if (u.vis) sfx('die', u.type === 'hero' ? u.side : 0, u.type);
   updateCtx();
 }
 function hitBase(att, s) {
   const dmg = att.def.dmg * (att.def.bld || (RANGED(att.type) ? .6 : 1)) * (att.leader ? GAME.escortBonus : 1) * RANKS[att.rank].mul;
   s.hp -= dmg; s.shake = .18; s.lastBy = att.side; s.hitAt = performance.now();
+  if (s.vis) sfx('baseHit', 0, att.type);
   if (s.vis) floatText(spotPos(s, 7), '-' + Math.round(dmg), s.side === 0 ? '#d83a4a' : '#ffffff', 9);
   if (s.side === 0) raiseAlarm(spotPos(s), '¡TU CASTILLO ESTÁ BAJO ATAQUE!');
 }
@@ -104,6 +105,9 @@ export function shoot(from, toPos, lift = 1.1, stone = false, gun = false) {   /
   arrows.push({ m, a: from.clone().setY(from.y + (gun ? .7 : lift)), b: toPos.clone().setY(toPos.y + .7), t: 0, arc: stone ? 5 : gun ? .1 : 1.2, sp: stone ? 1.6 : gun ? 10 : 4, stone });
 }
 const GUN = u => u.type === 'bow' && u.side < NEU && civOf(u.civ ?? u.side).id === 'desubicados';   // los ametralladores de los desubicados disparan balas
+// sonido del disparo y del golpe según quién: flecha, ráfaga o catapulta; las torres y murallas (sin tipo) tiran flechas y la roca del volcán (neutral, sin tipo) suena al caer
+const shotKind = u => GUN(u) ? 'gun' : u.type === 'catapult' ? 'launch' : 'arrow';
+const hitKind = a => !a.type ? (a.side === NEU ? 'rock' : 'arrow') : GUN(a) ? 'gun' : a.type === 'bow' || a.type === 'harcher' ? 'arrow' : a.type;
 export function fire(u, toPos) {
   if (GUN(u)) for (let i = 0; i < 3; i++) { const p = toPos.clone(); p.x += (Math.random() - .5) * .5; p.z += (Math.random() - .5) * .5; shoot(u.pos, p, 1.1, false, true); arrows[arrows.length - 1].t = -i * .25; }
   else shoot(u.pos, toPos, 1.1, u.type === 'catapult');
@@ -113,11 +117,11 @@ export function bashGate(u, g, dt) {
   if (!CAN_GATE(u.type)) return;   // la infantería y la caballería no pueden con las puertas
   u.fwd.set(g.x - u.pos.x, 0, g.z - u.pos.z).normalize(); u.combatT = 2;
   if (u.cd > 0) return; u.cd = u.def.cd;
-  if (RANGED(u.type)) { fire(u, new THREE.Vector3(g.x, HM[u.node] + 1, g.z)); const big = u.type === 'catapult'; arrows[arrows.length - 1].onHit = () => gateImpact(g, big); }
+  if (RANGED(u.type)) { fire(u, new THREE.Vector3(g.x, HM[u.node] + 1, g.z)); if (seenAt(u.pos)) sfx(shotKind(u)); const big = u.type === 'catapult'; arrows[arrows.length - 1].onHit = () => gateImpact(g, big); }
   else { u.lunge = 1; gateImpact(g, u.type === 'ram'); }
   const dmg = u.def.dmg * (u.def.gate || (RANGED(u.type) ? .25 : .7)) * RANKS[u.rank].mul;
   g.hp -= dmg; g.shake = .2; if (spots[g.f.side].side === 0) raiseAlarm(new THREE.Vector3(g.x, 0, g.z), '¡ESTÁN DERRIBANDO UNA PUERTA!');
-  if (seenAt({ x: g.x, z: g.z })) { if (!RANGED(u.type)) sfx('hit'); floatText(new THREE.Vector3(g.x, HM[u.node] + 3, g.z), '-' + Math.round(dmg), spots[g.f.side].side === 0 ? '#d83a4a' : '#ffffff', 8); }
+  if (seenAt({ x: g.x, z: g.z })) { floatText(new THREE.Vector3(g.x, HM[u.node] + 3, g.z), '-' + Math.round(dmg), spots[g.f.side].side === 0 ? '#d83a4a' : '#ffffff', 8); }
   if (g.hp <= 0) breakGate(g);
 }
 // impacto en una puerta: astillas (y piedras y polvo si es una catapulta o un ariete), la puerta tiembla y se va quebrando según su vida
@@ -125,7 +129,8 @@ function gateImpact(g, big) {
   if (g.hp <= 0) return;
   const p = new THREE.Vector3(g.x, HM[nearestNode(g.x, g.z)] + 1.2, g.z);
   burst(p, [0x6a4224, 0x8a5a34, 0x3a2414], big ? 14 : 5, big ? 3.5 : 2, big ? 4 : 2.5, big ? .9 : .5, big ? .26 : .18);
-  if (big) { burst(p, [0x8a7a68, 0x6a6266, 0xb4ab98], 10, 3, 3.5, .8, .3); for (let k = 0; k < 3; k++) plume(p.clone().add(new THREE.Vector3((Math.random() - .5) * 2.5, 0, (Math.random() - .5) * 2.5)), 0xc8bca4, .9 + Math.random() * .5, 1.4, .9, -.1); sfx('hit'); }
+  if (big) { burst(p, [0x8a7a68, 0x6a6266, 0xb4ab98], 10, 3, 3.5, .8, .3); for (let k = 0; k < 3; k++) plume(p.clone().add(new THREE.Vector3((Math.random() - .5) * 2.5, 0, (Math.random() - .5) * 2.5)), 0xc8bca4, .9 + Math.random() * .5, 1.4, .9, -.1); }
+  if (seenAt(p)) sfx('gateHit', 0, big ? 'big' : '');
   g.shake = big ? .35 : .18; gateLook(g);
 }
 // la puerta se va rompiendo: se inclina hacia dentro, se hunde y se oscurece a medida que pierde vida
@@ -137,6 +142,7 @@ export function breakGate(g) {
   g.hp = 0; for (const d of g.doors) d.visible = false;
   const p = new THREE.Vector3(g.x, HM[nearestNode(g.x, g.z)] + 1, g.z); burst(p, [0x6a4224, 0x8a5a34, 0x3a2a1a], 22, 4, 5, 1.1, .3, true);
   for (let k = 0; k < 5; k++) plume(p.clone().add(new THREE.Vector3((Math.random() - .5) * 4, 0, (Math.random() - .5) * 4)), 0xc8bca4, 1.3 + Math.random() * .6, 1.8, 1, -.1, true);
+  sfx('gateBreak', spots[g.f.side].side === 0 ? 0 : 1);
   toast(g.f.side === 0 ? '¡HAN DERRIBADO UNA PUERTA DE TU FORTALEZA!' : 'PUERTA ENEMIGA DERRIBADA', g.f.side === 0 ? 'bad' : 'good', p); addMoment(g.f.side === 0 ? 'DERRIBAN UNA PUERTA TUYA' : 'DERRIBAS UNA PUERTA');
 }
 export function repairGates(side) {
@@ -163,7 +169,7 @@ export function strike(u, tgt, dt) {
   } else {
     u.fwd.set(tgt.pos.x - u.pos.x, 0, tgt.pos.z - u.pos.z).normalize(); u.combatT = 2;
     if (u.cd <= 0) {
-      u.cd = u.def.cd; if (RANGED(u.type)) { fire(u, tgt.pos); if (u.vis) sfx('arrow'); } else u.lunge = 1;
+      u.cd = u.def.cd; if (RANGED(u.type)) { fire(u, tgt.pos); if (u.vis) sfx(shotKind(u)); } else u.lunge = 1;
       const k = (u.def.vs[tgt.type] || 1) * (u.leader ? GAME.escortBonus : 1) * (charging(u) ? 1.5 : 1) * RANKS[u.rank].mul * (high ? 1.25 : 1) * geoDmg(u, tgt) * (tgt.def.siege && !u.def.siege ? 1.3 : 1);   // el asedio es frágil de cerca
       const dmg = u.def.dmg * k * (.85 + Math.random() * .3);
       if (u.def.splash) splashHit(u, tgt, dmg);
@@ -176,7 +182,7 @@ export function siege(u, s, dt) {
   const c = spotPos(s), d = Math.hypot(u.pos.x - c.x, u.pos.z - c.z);
   if (d < 4.9 + u.def.range) {
     u.fwd.set(c.x - u.pos.x, 0, c.z - u.pos.z).normalize(); u.combatT = 2;
-    if (u.cd <= 0) { u.cd = u.def.cd; if (RANGED(u.type)) shoot(u.pos, spotPos(s, 2), 1.1, u.type === 'catapult'); else u.lunge = 1; hitBase(u, s); }
+    if (u.cd <= 0) { u.cd = u.def.cd; if (RANGED(u.type)) { shoot(u.pos, spotPos(s, 2), 1.1, u.type === 'catapult'); if (u.vis) sfx(shotKind(u)); } else u.lunge = 1; hitBase(u, s); }
   } else followField(u, fields[s.civ ?? s.side], dt);
 }
 export function nearestEnemy(u, range) {
