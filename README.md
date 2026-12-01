@@ -5,7 +5,8 @@ Juego de estrategia en tiempo real con estética voxel (Three.js por CDN), sin d
 ## Cómo jugar
 
 - **Desarrollo**: sirve la carpeta (`npm start` o `python3 -m http.server 8000`) y abre http://localhost:8000. El código está en módulos ES dentro de `src/`, y el navegador no los carga con doble clic (`file://`).
-- **Un solo archivo**: `npm run build` (o `node tools/build.mjs`) genera `dist/imperium.html`, que se abre con doble clic y se puede compartir tal cual.
+- **Un solo archivo**: `npm install` y `npm run build` (o `node tools/build.mjs`) generan `dist/imperium.html`, que se abre con doble clic, se puede compartir tal cual y funciona sin conexión (lleva Three.js dentro; sin `npm install` lo carga de la CDN).
+- **Sin conexión en la web**: servido por http, `sw.js` guarda el juego la primera vez y lo sirve después sin red (primero intenta la red, así siempre llega la última versión).
 
 ## Qué tiene
 
