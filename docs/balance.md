@@ -82,3 +82,5 @@ Misma civilización en los dos lados, cambiando de lado.
 
 ---
 Partidas con errores en la página: 0.
+
+Comprobación aparte (64 partidas por versión, `--rounds=4 --only=diff --duels=normal-hard`): difícil gana a normal el 52 % sin oro extra, frente al 56 % de la versión anterior con un 12 % más de oro. La diferencia entre las dos cabe en el ruido (±6 %).
