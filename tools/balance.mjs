@@ -51,7 +51,8 @@ async function play(page, j) {
     let steps = 0; for (; steps < MIN * 60 * 20 && g.state === 'play'; steps++) g.step(1);
     const sp = g.spots, towns = [0, 1].map(sd => sp.filter(s => s.kind === 'town' && s.owner === sd).length), hp = [0, 1].map(sd => Math.max(0, Math.round(sp[sd].hp)));
     const done = g.state === 'end', score = sd => hp[sd] + towns[sd] * 120 + g.units.filter(u => u.side === sd).length * 10;
-    const winner = done ? (hp[0] <= 0 ? 1 : 0) : score(0) === score(1) ? -1 : score(0) > score(1) ? 0 : 1;
+    // al caer, la fortaleza pasa al conquistador con vida nueva: el perdedor es el bando que ya no es dueño de la suya (antes se miraba la vida y siempre ganaba el oeste)
+    const winner = done ? (sp[0].side === 0 ? 0 : 1) : score(0) === score(1) ? -1 : score(0) > score(1) ? 0 : 1;
     const st = g.stats;
     return { scen: g.scen, civs: g.civs(), done, winner, min: +(steps / 1200).toFixed(2), towns, hp, walls: [0, 1].map(sd => sp[sd].wallLvl || 0),
       gatesBroken: [0, 1].map(sd => g.dbg().gateList.filter(q => q.f.side === sd && q.hp <= 0).length), siege: [0, 1].map(sd => g.units.filter(u => u.side === sd && u.def.siege).length),
@@ -59,7 +60,8 @@ async function play(page, j) {
   }, [j, MIN]);
 }
 if (arg('limit')) jobs.splice(+arg('limit'));
-const results = []; let next = 0, t0 = Date.now();
+const REPORT = arg('report');   // --report=dist/balance.json: rehace el informe con partidas ya jugadas, sin jugar
+const results = REPORT ? JSON.parse(fs.readFileSync(REPORT, 'utf8')) : []; let next = REPORT ? jobs.length : 0, t0 = Date.now();
 const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 async function worker() {
   while (next < jobs.length) {
@@ -73,7 +75,7 @@ async function worker() {
   }
 }
 await Promise.all(Array.from({ length: WORKERS }, worker)); await browser.close();
-fs.mkdirSync('dist', { recursive: true }); fs.writeFileSync('dist/balance.json', JSON.stringify(results, null, 1));
+if (!REPORT) { fs.mkdirSync('dist', { recursive: true }); fs.writeFileSync('dist/balance.json', JSON.stringify(results, null, 1)); }
 
 // ---------- informe ----------
 const ok = results.filter(r => !r.fail), pct = (a, b) => b ? Math.round(a / b * 100) + ' %' : '—', avg = l => l.length ? (l.reduce((a, b) => a + b, 0) / l.length) : 0;
