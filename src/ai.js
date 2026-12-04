@@ -17,6 +17,7 @@ import { weatherVis } from './ambient.js';
 import { BRIDGE_COST, R, buildBridge, hitBridge, lastBridge, startChop } from './rules.js';
 import { GEOT, cellOf, gateList } from './map.js';
 import { bfs, nearestNode } from './nav.js';
+import { S } from './state.js';
 
 // fortaleza rival a la que atacar: la más cercana por camino de las que siguen en pie
 export function targetBase(side, from) {
@@ -39,7 +40,7 @@ export const PERSONAS = {
   relampago: { name: 'RELÁMPAGO', attack: -2, up: 1.7, siegeAt: 360, garrison: 0, horse: .45, wall: 720 },
 };
 const LEADERS = { roma: 'ESCIPIÓN', cartago: 'ANÍBAL', china: 'LIU BANG', mexica: 'MOCTEZUMA', egipto: 'RAMSÉS', galos: 'VERCINGETÓRIX', grecia: 'LEÓNIDAS', vikingos: 'RAGNAR', persia: 'CIRO', mongoles: 'GENGIS', japon: 'NOBUNAGA', desubicados: 'EL CEO' };
-export const leaderOf = sd => LEADERS[civOf(sd).id] || 'EL CAUDILLO';
+export const leaderOf = sd => (sd === 1 && S.campRun?.ch.leader) || LEADERS[civOf(sd).id] || 'EL CAUDILLO';
 // estado de la IA de un bando según la dificultad (o el cerebro pedido para pruebas)
 export function makeAI(side, diff, brain, persona) {
   const Df = DIFF[diff], keys = Object.keys(PERSONAS), pk = persona || keys[Math.random() * keys.length | 0];

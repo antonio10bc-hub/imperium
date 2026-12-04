@@ -128,6 +128,8 @@ const TIPS = ['Las tropas suben de rango al matar y se curan en tus regiones.', 
   'Cuantos más pueblos tienes, menos rinde cada uno: mejóralos.', 'Con el cuartel seleccionado, el clic derecho fija dónde salen las tropas.', 'El arco vence a la espada, la espada al jinete y el jinete al arco.',
   'El código de mapa (en la pausa) repite o comparte este mismo mapa.', 'Con varios rivales, todos luchan contra todos: deja que se desgasten.'];
 export function newGame(s, keepCivs = false) {
+  if (S.campRun && !keepCivs && !S.campLaunch) S.campRun.exit();   // salir de la campaña: vuelven las preferencias del menú
+  S.campLaunch = false;
   { const d = GEO.DESC[S.wantScen]; $('tip').textContent = d && Math.random() < .6 ? d : TIPS[Math.random() * TIPS.length | 0]; }
   $('loading').hidden = false; $('end').hidden = true; $('start').hidden = true; $('menu').hidden = true; S.menuOpen = false; $('ui').classList.add('hidden-ui');
   requestAnimationFrame(() => setTimeout(() => { try { buildGame(s, keepCivs); } catch (e) {   // si la generación falla, otra semilla (antes se quedaba en «cargando» para siempre)
@@ -149,6 +151,7 @@ function buildGame(s, keepCivs) {
     sideState.length = 0; for (const sd of players()) sideState.push({ gold: GAME.startGold, queue: [], heroQ: [], ritual: { state: 'none', t: 0 }, godQ: null, dead: false });
     sideState[0].ai = S.aiPlayer ? makeAI(0, S.aiPlayer.diff, S.aiPlayer.brain) : null; for (let sd = 1; sd < NP; sd++) sideState[sd].ai = makeAI(sd, S.diff, S.aiRival);   // el bando 0 lo juega la IA solo en pruebas
     elapsed = 0; lastFallen = null; S.city = null; S.groups = {}; resetStats(); resetEvents(); S.selBld = null; S.selSpot = null; Object.assign(alarm, { t: 0, pos: null, cool: 0 }); S.paused = false; S.speed = 1; syncTools();
+    S.campRun?.built();   // campaña: ejércitos, héroes y neutrales del capítulo
     focusOn(MW / 2, MD / 2, true);   // de fondo en el menú, el centro del mapa (desde tu fortaleza asomaba el borde); la presentación ya baja hasta tu ciudad
     $('mt').textContent = GAME.towns; $('cap').textContent = capOf(0);
     updateCtx(); syncDiff();
@@ -171,7 +174,7 @@ export function startGame() {
     return { side: sd, civ: c, css: TEAM[sd].css, me: sd === 0, sub: sd === 0 ? (b ? b.name : '') : `${leaderOf(sd)}${ai?.P?.name ? ' · ' + ai.P.name : ''}` }; });
   showVersus({ players: players_, geo: geoR?.mix ? geoR.mix[0] : scen, geoName: GEO.NAME[scen] }, beginGame);
 }
-function beginGame() { startMusic(); $('ui').classList.remove('hidden-ui'); state = 'play'; startIntro(); $('miniWrap').dataset.tip = GEO.NAME[scen] + ': ' + (GEO.DESC[scen] || ''); toast('MAPA: ' + GEO.NAME[scen] + (geoR?.mix ? ': ' + geoR.mix.map(k => GEO.NAME[k]).join(' + ') : '')); { const b = BONUS[civOf(0).id]; if (b) toast(`${civOf(0).name} · ${b.name}: ${b.text.toUpperCase()}`, 'good'); } resetFog(true); S.selBld = null; S.selSpot = null; updateCtx(); track('game_start', { seed, diff: S.diff, map: scen }); }
+function beginGame() { startMusic(); $('ui').classList.remove('hidden-ui'); state = 'play'; startIntro(); $('miniWrap').dataset.tip = GEO.NAME[scen] + ': ' + (GEO.DESC[scen] || ''); toast('MAPA: ' + GEO.NAME[scen] + (geoR?.mix ? ': ' + geoR.mix.map(k => GEO.NAME[k]).join(' + ') : '')); { const b = BONUS[civOf(0).id]; if (b) toast(`${civOf(0).name} · ${b.name}: ${b.text.toUpperCase()}`, 'good'); } resetFog(true); S.campRun?.begin(); S.selBld = null; S.selSpot = null; updateCtx(); track('game_start', { seed, diff: S.diff, map: scen }); }
 export function endGame(win, surrender = false) {
   state = 'end'; $('menu').hidden = true; S.menuOpen = false; $('ui').classList.add('hidden-ui'); $('toast').hidden = true; $('pause').hidden = true;
   const s = win ? (lastFallen || spots[BASE1]) : spots[BASE0];
@@ -181,7 +184,9 @@ export function endGame(win, surrender = false) {
   $('endT').style.color = win ? 'var(--blue)' : 'var(--red)';
   const m = Math.floor(elapsed / 60), sec = Math.floor(elapsed % 60);
   $('endP').textContent = (win ? 'La fortaleza roja ha caído' : surrender ? 'Te has rendido' : 'Tu fortaleza ha caído') + ` en ${m}:${String(sec).padStart(2, '0')} (${DIFF[S.diff].label}).`;
-  renderEndStats(win); setTimeout(() => { $('end').hidden = false; }, 1400);
+  renderEndStats(win);
+  $('endCamp').hidden = !S.campRun; document.querySelector('#end .row2').hidden = !!S.campRun; $('eCode').parentElement.hidden = !!S.campRun; S.campRun?.end(win);   // campaña: epílogo y siguiente capítulo
+  setTimeout(() => { $('end').hidden = false; }, 1400);
   sfx(win ? 'win' : 'defeat'); track('game_end', { win, surrender, seconds: Math.round(elapsed), diff: S.diff });
 }
 export const miniPings = [], edgeMarks = [];   // edgeMarks queda vacío: sin avisos
@@ -297,7 +302,7 @@ function updateTowns(dt) {
     const s = spots[k], p = spotPos(s), here = Array(NEU + 1).fill(0);
     const inside = UGRID.near(p.x, p.z, capR(s), _nearTown).filter(u => u.pos.distanceTo(p) < capR(s)); for (const u of inside) here[u.side]++;
     const cheer = sd => { for (const u of inside) if (u.side === sd && !u.enemy) { u.capT = .25; u.capAt = p; if (u.type === 'hero') for (const e of u.escort) if (!e.enemy) { e.capT = .25; e.capAt = p; } } };   // los que conquistan saltan en el sitio (si es un héroe, también toda su escolta)
-    if ((s.camp || s.fortified || s.keep) && s.owner === -1 && s.guards > 0) { s.prog.fill(0); continue; }   // hay que acabar antes con los defensores
+    if ((s.camp || s.fortified || s.keep || s.cg) && s.owner === -1 && s.guards > 0) { s.prog.fill(0); continue; }   // hay que acabar antes con los defensores
     if (s.camp && s.owner >= 0 && (s.genT -= dt) <= 0) { s.genT = GAME.campGen; campSpawn(s); }
     if (s.keep && s.owner >= 0 && (s.genT -= dt) <= 0) { s.genT = GAME.keepGen; keepSpawn(s); }
     if (s.owner === -1) {
@@ -324,6 +329,7 @@ function updateTowns(dt) {
 export function updateGame(dt) {
   elapsed += dt; S.bfsBudget = 4; sampleStats(dt);
   for (const sd of players()) if (!sideState[sd].dead) sideState[sd].gold += incomeOf(sd) * dt * (sideState[sd].ai?.inc ?? 1);
+  S.campRun?.tick(dt);
   updateAIs(dt); updateProduction(dt); updateEvents(dt); updateRules(dt); updateWeather(dt);
   UGRID.rebuild();
   { const L = [...units]; if (globalThis.__REV) L.reverse(); for (const u of L) if (!u.dead) updateUnit(u, dt); }

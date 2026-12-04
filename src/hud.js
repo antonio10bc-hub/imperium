@@ -67,7 +67,7 @@ let heroesHtml = '';
 function renderHeroes() {
   let html = '';
   heroesOf(0).forEach((u, i) => { const on = sel.has(u);
-    html += `<button type="button" class="hc${on ? ' on' : ''}" data-hero="${u.id}" title="Héroe ${i + 1} · clic: seleccionar con su escolta"><kbd>${i ? i + 1 : 'G'}</kbd><img alt="Héroe" src="${THUMB.hero || ''}"><span class="n">${u.escort.length}</span><i><b style="width:${pct(u.hp / u.maxHp)};background:${hpCol(u.hp / u.maxHp)}"></b></i></button>`; });
+    html += `<button type="button" class="hc${on ? ' on' : ''}" data-hero="${u.id}" title="${u.title || 'Héroe ' + (i + 1)} · clic: seleccionar con su escolta"><kbd>${i ? i + 1 : 'G'}</kbd><img alt="Héroe" src="${THUMB.hero || ''}"><span class="n">${u.escort.length}</span><i><b style="width:${pct(u.hp / u.maxHp)};background:${hpCol(u.hp / u.maxHp)}"></b></i></button>`; });
   for (const h of sideState[0].heroQ) html += `<button type="button" class="hc off" data-hero="0" title="${h.state === 'dead' ? 'Un héroe ha caído' : 'Un héroe está en camino'}"><img alt="Héroe" src="${THUMB.hero || ''}"><span class="st">${Math.ceil(h.t)} S</span><i><b style="width:${pct(h.state === 'training' ? 1 - h.t / UNITS.hero.time : 0)};background:var(--yellow)"></b></i></button>`;
   for (let n = 1; n <= 9; n++) { const g = groupOf(n); if (!g.length) continue;   // grupos guardados (CTRL + número): debajo de los héroes
     const cnt = {}; for (const u of g) cnt[u.type] = (cnt[u.type] || 0) + 1; const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0], on = g.every(u => sel.has(u));
@@ -187,7 +187,7 @@ function unitDetail(u) {
   if (hero) note = u.chargeT > 0 ? '¡CARGANDO!' : u.chargeCd > 0 ? `CARGA EN ${Math.ceil(u.chargeCd)} S` : 'CARGA LISTA';
   const esc = hero && u.escort.length ? groupCards(u.escort, 'esc') + `<div class="act">${shapeButtons(u)}</div>` : '';
   const h = heroOf(0), asg = !hero && h && u.leader !== h ? `<div class="act"><button type="button" class="y" data-act="assign">ASIGNAR (${h.escort.length}/${GAME.escortMax})</button></div>` : '';
-  return `<div class="ph"><h3>${uname(u.civ ?? u.side, u.type)}${rk}</h3><em>${hero ? `ESCOLTA ${u.escort.length}/${GAME.escortMax}` : next}</em></div><img class="big" alt="" src="${THUMB[u.type] || ''}">
+  return `<div class="ph"><h3>${u.title || uname(u.civ ?? u.side, u.type)}${rk}</h3><em>${hero ? `ESCOLTA ${u.escort.length}/${GAME.escortMax}` : next}</em></div><img class="big" alt="" src="${THUMB[u.type] || ''}">
     <div class="info"><div class="hpb"><b style="width:${pct(k)};background:${hpCol(k)}"></b><span>${Math.ceil(u.hp)}/${u.maxHp}</span></div>
       <div class="stats"><span>ATQ <b>${Math.round(u.def.dmg * mul)}</b></span><span>ALC <b>${u.def.range}</b></span><span>VEL <b>${u.def.speed}</b></span>${hero ? `<span>BAJAS <b>${u.kills}</b></span>` : ''}</div>
       <div class="note${u.leader || hero ? ' g' : ''}">${note}</div></div>${esc}${asg}`;

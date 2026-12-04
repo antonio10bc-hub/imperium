@@ -13,6 +13,7 @@
   <div class="hud" id="tug"><span class="t0" id="t0">TÚ</span><span id="terr"></span><span class="t1" id="t1">RIVAL</span><span class="cas">FORTALEZAS <b id="hp0" class="c0">100 %</b> · <b id="hp1" class="c1">100 %</b></span></div>
   <div class="hud" id="merc" hidden><span id="mercT"></span><button id="mercBtn" type="button">CONTRATAR</button></div>
   <div id="banner" hidden></div>
+  <aside id="pill" hidden><small>PÍLDORA DE HISTORIA</small><b id="pillT"></b><p id="pillP"></p></aside>
   <div class="hud" id="heroes"></div>
   <div class="hud" id="ttools" aria-label="Controles táctiles">
     <button type="button" data-t="box" title="Arrastra un dedo para elegir tropas en un área">▢<span>ÁREA</span></button>
@@ -57,9 +58,22 @@
     <h2>IMPERIUM</h2><p class="sub">ESTRATEGIA EN TIEMPO REAL</p>
     <div class="mcard"><h3>DIFICULTAD</h3><div class="diff"><button type="button" data-d="easy">FÁCIL</button><button type="button" data-d="normal">NORMAL</button><button type="button" data-d="hard">DIFÍCIL</button></div><h3>TAMAÑO DEL MAPA</h3><div class="diff size"><button type="button" data-size="p" title="Partidas cortas, 12 pueblos">PEQUEÑO</button><button type="button" data-size="n" title="16 pueblos">NORMAL</button><button type="button" data-size="g" title="Partidas largas, 22 pueblos">GRANDE</button></div><h3>JUGADORES</h3><div class="diff players"><button type="button" data-players="2">2</button><button type="button" data-players="3">3</button><button type="button" data-players="4">4</button><button type="button" data-players="5">5</button></div></div>
     <button id="go" type="button">JUGAR</button>
+    <button id="campBtn" type="button" class="campb" title="Cinco capítulos de la historia de Roma">CAMPAÑA · ROMA</button>
     <div class="mrow"><button id="howBtn" type="button" class="alt">INSTRUCCIONES</button><button id="sndMenu" type="button" class="alt">♪ SONIDO: SÍ</button></div>
     <label class="codein">CÓDIGO DE MAPA <input id="mapCode" type="text" maxlength="24" placeholder="P. EJ. RIO-48213" autocomplete="off" spellcheck="false"></label>
   </section>
+</div></div>
+<div id="camp" class="overlay" hidden><div class="campp">
+  <header><h2>CAMPAÑA · ROMA</h2><button id="campBack" type="button">VOLVER</button></header>
+  <p class="campsub">Cinco capítulos, de la fundación de la ciudad a la caída de Occidente. Cada victoria abre el siguiente.</p>
+  <div id="campList" class="camplist"></div>
+  <footer><button id="campReset" type="button" class="alt">BORRAR PROGRESO</button></footer>
+</div></div>
+<div id="brief" class="overlay" hidden><div class="card brief">
+  <small id="briefN"></small><h2 id="briefT"></h2><em id="briefY"></em>
+  <div id="briefP"></div>
+  <p class="goal" id="briefG"></p>
+  <div class="row2"><button id="briefBack" type="button" class="alt">VOLVER</button><button id="briefGo" type="button">COMENZAR</button></div>
 </div></div>
 <div id="how" class="overlay" hidden><div class="howp">
   <header><h2>CÓMO SE JUEGA</h2><button id="howBack" type="button">VOLVER</button></header>
@@ -89,6 +103,7 @@
   <h2 id="endT">VICTORIA</h2><p id="endP" style="text-align:center"></p>
   <div id="endStats"></div>
   <p class="mcode">MAPA <b id="eCode"></b> <button id="eCopy" type="button" class="alt">COPIAR</button></p>
+  <div id="endCamp" hidden></div>
   <div class="row2"><button id="againSame" type="button" class="alt" title="El mismo mapa y las mismas civilizaciones">REVANCHA</button><button id="again" type="button">OTRA PARTIDA</button></div>
 </div></div>
 <div id="loading"><div><b>GENERANDO MAPA...</b><p id="tip"></p></div></div>

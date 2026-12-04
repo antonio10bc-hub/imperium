@@ -24,6 +24,7 @@ import { init as init_hud } from './hud.js';
 import { init as init_input } from './input.js';
 import { init as init_menu, setPlayersPick, setSize } from './menu.js';
 import { init as init_overlay } from './overlay.js';
+import { init as init_campaign } from './campaign.js';
 import { R, breakBridge, buildBridge, rulesFrame, startChop } from './rules.js';
 import { WEA, ambientInfo, updateLife } from './ambient.js';
 import { STATS } from './stats.js';
@@ -103,7 +104,7 @@ function frameBody(now) {
   drawOverlay(live ? dt : 0);
   if ((miniT -= dt) <= 0) { miniT = .15; drawMinimap(); }
 }
-init_minimap(); init_fog(); init_hud(); init_input(); init_menu(); init_overlay();
+init_minimap(); init_fog(); init_hud(); init_input(); init_menu(); init_overlay(); init_campaign();
 // pruebas: imagen del mapa entero visto desde arriba (sin niebla del cielo); devuelve un dataURL PNG
 function mapShot(w = 1536) {
   const h = Math.round(w * MD / MW), rt = new THREE.WebGLRenderTarget(w, h), cam = new THREE.OrthographicCamera(-MW / 2, MW / 2, MD / 2, -MD / 2, 1, 1000);
