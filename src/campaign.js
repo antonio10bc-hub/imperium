@@ -2,7 +2,7 @@
 // Se apoya en la partida normal (mismo generador, misma IA y la misma condición de victoria: derribar la fortaleza rival)
 // y la ajusta con ganchos en S.campRun (los llaman game.js, map.js, ambient.js y behavior.js). El progreso se guarda en el navegador.
 import * as THREE from 'three';
-import { sfx } from './audio.js';
+import { duckFor, sfx } from './audio.js';
 import { addLandmarks } from './ambient.js';
 import { setOwner, wallLevelLook } from './buildings.js';
 import { CIVS, civIdx, civPick } from './civs.js';
@@ -178,12 +178,12 @@ function cpStart(i) {
   cpRestoreCiv();
   S.campRun = cpRun(i, ch);
   S.wantScen = ch.geo; S.mapSize = ch.size; S.players = 2; S.diff = ch.diff; S.codeSeed = null; civPick[0] = 'roma'; civPick[1] = ch.rival;
-  $('camp').hidden = true; $('brief').hidden = true; $('pill').hidden = true;
+  $('camp').hidden = true; $('brief').hidden = true; $('pill').hidden = true; cpHush();
   track('campaign_start', { chapter: i + 1 });
   S.campLaunch = true; S.pendingStart = true; newGame(ch.seed);
 }
 function cpExit() {
-  cpRestoreCiv(); $('pill').hidden = true;
+  cpRestoreCiv(); $('pill').hidden = true; cpHush();
   if (cpPrefs) { const p = cpPrefs; S.wantScen = p.scen; S.mapSize = p.size; S.players = p.players; S.diff = p.diff; civPick[0] = p.c0; civPick[1] = p.c1; S.codeSeed = p.code; cpPrefs = null; }
   S.campRun = null;
 }
@@ -295,15 +295,29 @@ function cpRun(i, ch) {
       $('cpMenu').onclick = () => newGame(1 + Math.floor(Math.random() * 99999));
       if ($('cpNext')) $('cpNext').onclick = () => cpBrief(i + 1);
       if ($('cpRetry')) $('cpRetry').onclick = () => cpStart(i);
+      cpHush(); if (win) setTimeout(() => { if (S.campRun?.i === i && !$('end').hidden) { sfx('tale'); setTimeout(() => cpSpeak([last ? 'Campaña completada.' : 'Epílogo.', ch.outro]), 1100); } }, 3200);   // tras la fanfarria de victoria
     },
     exit: cpExit,
   };
 }
+// ---------- Narrador ----------
+// voz del navegador (Web Speech) en español para la presentación, el epílogo y las píldoras; la música baja mientras habla
+let cpVoiceOn = true; try { cpVoiceOn = localStorage.getItem('imperium-voz') !== '0'; } catch (e) {}
+const cpCanSpeak = () => 'speechSynthesis' in window;
+const cpPickVoice = () => { const v = window.speechSynthesis.getVoices(); return v.find(x => /^es[-_]ES/i.test(x.lang)) || v.find(x => /^es/i.test(x.lang)) || null; };
+function cpHush() { if (cpCanSpeak()) try { window.speechSynthesis.cancel(); } catch (e) {} duckFor(0); }
+function cpSpeak(texts) {
+  cpHush(); if (!cpVoiceOn || !S.soundOn || !cpCanSpeak()) return;
+  const v = cpPickVoice();
+  texts.forEach((t, k) => { const u = new window.SpeechSynthesisUtterance(t); u.lang = 'es-ES'; if (v) u.voice = v; u.rate = .95; u.pitch = .9;
+    u.onstart = () => duckFor(40); if (k === texts.length - 1) u.onend = () => duckFor(0); window.speechSynthesis.speak(u); });
+}
+function cpVoiceBtn() { const b = $('briefVoice'); if (!b) return; b.hidden = !cpCanSpeak(); b.textContent = cpVoiceOn ? '🔊 NARRADOR: SÍ' : '🔇 NARRADOR: NO'; b.setAttribute('aria-pressed', String(cpVoiceOn)); }
 // ---------- Píldoras de historia ----------
 let cpPillT = 0;
 function cpPill(title, text) {
   $('pillT').textContent = title; $('pillP').textContent = text; const p = $('pill'); p.hidden = true; void p.offsetWidth; p.hidden = false;
-  sfx('notice'); clearTimeout(cpPillT); cpPillT = setTimeout(() => { p.hidden = true; }, 16000);
+  sfx('notice'); cpSpeak([title + '.', text]); clearTimeout(cpPillT); cpPillT = setTimeout(() => { p.hidden = true; }, 16000);
 }
 // ---------- Pantallas: capítulos y presentación ----------
 const CP_ROMAN = ['I', 'II', 'III', 'IV', 'V'];
@@ -319,12 +333,15 @@ function cpBrief(i) {
   $('briefP').innerHTML = c.intro.map(t => `<p>${t}</p>`).join(''); $('briefG').textContent = 'OBJETIVO: ' + c.goal.toUpperCase();
   $('briefGo').onclick = () => { sfx('ui'); cpStart(i); };
   $('start').hidden = true; $('camp').hidden = true; $('end').hidden = true; $('brief').hidden = false;
+  cpVoiceBtn(); sfx('tale'); setTimeout(() => { if (!$('brief').hidden) cpSpeak([`Capítulo ${i + 1}. ${c.title.toLowerCase()}.`, ...c.intro, 'Objetivo: ' + c.goal]); }, 1300);
 }
 export function init() {
   $('campBtn').addEventListener('click', () => { sfx('ui'); cpList(); $('start').hidden = true; $('camp').hidden = false; });
   $('campBack').addEventListener('click', () => { sfx('ui'); $('camp').hidden = true; $('start').hidden = false; });
   $('campList').addEventListener('click', e => { const b = e.target.closest('[data-ch]'); if (b && !b.disabled) { sfx('ui'); cpBrief(+b.dataset.ch); } });
-  $('briefBack').addEventListener('click', () => { sfx('ui'); $('brief').hidden = true; if (S.campRun && !$('ui').classList.contains('hidden-ui')) return; if (S.campRun) newGame(1 + Math.floor(Math.random() * 99999)); else { cpList(); $('camp').hidden = false; } });
+  $('briefBack').addEventListener('click', () => { sfx('ui'); cpHush(); $('brief').hidden = true; if (S.campRun && !$('ui').classList.contains('hidden-ui')) return; if (S.campRun) newGame(1 + Math.floor(Math.random() * 99999)); else { cpList(); $('camp').hidden = false; } });
   $('campReset').addEventListener('click', () => { cpDone = []; cpSave(); sfx('ui'); cpList(); });
-  $('pill').addEventListener('click', () => { $('pill').hidden = true; });
+  $('pill').addEventListener('click', () => { $('pill').hidden = true; cpHush(); });
+  $('briefVoice').addEventListener('click', () => { cpVoiceOn = !cpVoiceOn; try { localStorage.setItem('imperium-voz', cpVoiceOn ? '1' : '0'); } catch (e) {} cpVoiceBtn(); sfx('ui'); if (!cpVoiceOn) cpHush(); });
+  if (cpCanSpeak()) window.speechSynthesis.getVoices();   // algunos navegadores cargan las voces al pedirlas por primera vez
 }

@@ -204,10 +204,12 @@ export function setAmbience(kind, level = 1) {
 // Cada acción importante tiene su firma; las frecuentes son cortas, graves, varían un poco cada vez y casan con el acorde que suena.
 // Densidad: cuantos más golpes por segundo, más bajo suena cada uno (y a partir de cierto punto se descartan), para que una gran batalla no sature.
 const GAP = { hit: .05, arrow: .07, die: .09, select: .06, cmd: .08, ui: .05, deny: .15, cancel: .1, train: .1, ready: .35, charge: 2, alarm: 2, rank: .3, gold: .3 };
-const BIG = { capture: .6, lost: .7, hero: .7, ritual: .65, consecrate: .55, god: .45, conquer: .45, cityLost: .5, win: .35, defeat: .35, alarm: .7 };
+const BIG = { tale: .5, capture: .6, lost: .7, hero: .7, ritual: .65, consecrate: .55, god: .45, conquer: .45, cityLost: .5, win: .35, defeat: .35, alarm: .7 };
 let busy = 0, busyT = 0, duckUntil = 0;
 function combatGain(t) { busy = busy * Math.exp(-(t - busyT) / .35) + 1; busyT = t; return 1 / (1 + busy * .09); }
 function duckMusic(t, k) { if (!duck) return; duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(k, t, .08); duckUntil = t + 2.2; }
+// baja la música mientras habla el narrador (sec: cuánto dura como mucho; 0 la devuelve a su volumen)
+export function duckFor(sec, k = .3) { if (!ac || !duck) return; const t = ac.currentTime; if (sec > 0) { duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(k, t, .25); duckUntil = t + sec; } else duckUntil = 0; }
 // nota cercana a la música: un tono del acorde que suena ahora, en el registro pedido
 function chordNote(P, base) { const c = mus?.chord || chordOf(P, 0), n = pick(c); let m = n; while (m < base) m += 12; while (m >= base + 12) m -= 12; return m; }
 export function sfx(kind, side = 0) {
@@ -224,6 +226,7 @@ export function sfx(kind, side = 0) {
       break; }
     case 'arrow': { const k = combatGain(t); if (busy > 24 && Math.random() < .6) return; noise(t, .18, { f: rnd(2000, 2800), f2: rnd(500, 700), q: 2.5, gain: .03 * k, wet: .08 }); break; }
     case 'die': { const k = combatGain(t); noise(t, .2, { type: 'lowpass', f: 420, gain: .1 * k, a: .004, wet: .2 }); tone(t, rnd(70, 90), .2, { gain: .06 * k, f2: 45, wet: .2 }); break; }   // cae al suelo
+    case 'tale': P.theme.slice(0, 3).forEach((n, i) => horn(t + i * .34, N2F(n - 12), .55 + i * .25, .035, bus, H)); beat(t, .09, true); beat(t + 1.02, .07, false); break;   // relato: fanfarria lenta al abrir un capítulo o su epílogo
     case 'charge': P.theme.slice(0, 2).forEach((n, i) => horn(t + i * .14, N2F(n - 12), .22 + i * .25, .04, bus, H)); for (let i = 0; i < 5; i++) beat(t + i * .08, .05 + i * .015, i === 0); break;
     case 'rank': metal(t, 1320, .9, .012, sfxBus, .55); break;   // ascenso: campanilla
     // órdenes e interfaz (las más repetidas: muy cortas y suaves)

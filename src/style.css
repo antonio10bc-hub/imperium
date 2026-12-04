@@ -401,3 +401,4 @@ body.touch #tools #fullBtn{display:flex}
 @keyframes pillIn{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
 @media (max-width:860px){.camplist{grid-template-columns:1fr 1fr} .chap{min-height:120px}}
 @media (max-height:500px){.mp.mid #campBtn{padding:6px 0;font-size:11px} #pill{top:46px;font-size:9px;line-height:1.5}}
+.brief .voice{align-self:center;font-size:10px;padding:6px 12px}
