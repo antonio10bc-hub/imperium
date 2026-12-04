@@ -94,6 +94,7 @@
 <div id="menu" class="overlay" hidden><div class="card">
   <h2>PAUSA</h2>
   <button id="mResume" type="button">CONTINUAR</button>
+  <div class="vols"><label>MÚSICA <input id="volMus" type="range" min="0" max="10" step="1"><b id="volMusN"></b></label><label>SONIDO <input id="volSfx" type="range" min="0" max="10" step="1"><b id="volSfxN"></b></label></div>
   <p class="mrule" id="mRule"></p>
   <p class="mcode">MAPA <b id="mCode"></b> <button id="mCopy" type="button" class="alt" title="Copiar el código para jugar este mapa otra vez o compartirlo">COPIAR</button></p>
   <button id="mRestart" type="button" class="alt">REINICIAR ESTE MAPA</button>
@@ -109,6 +110,7 @@
 </div></div>
 <div id="loading"><div><b>GENERANDO MAPA...</b><p id="tip"></p></div></div>
 
+<script>if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));   // sin conexión: sw.js</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
 <!-- el código está en src/ (módulos ES). Con doble clic el navegador bloquea los módulos: usa un servidor local o la versión de un solo archivo (node tools/build.mjs → dist/imperium.html) -->
 <script type="module" src="src/main.js" onerror="document.getElementById('loading').textContent='ABRE dist/imperium.html O SIRVE LA CARPETA: python3 -m http.server'"></script>

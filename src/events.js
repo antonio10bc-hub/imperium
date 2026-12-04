@@ -2,6 +2,7 @@
 // · Bandidos: una banda neutral asalta los pueblos del bando con más territorio; un pueblo sin defensores cae y queda neutral.
 // · Mercenarios: durante 45 s, cualquiera de los dos bandos puede contratar tropas veteranas.
 // · Caravana: cruza el mapa de norte a sur por el centro; quien la destruya se lleva su oro.
+import { sfx } from './audio.js';
 import { orderMove, spreadTo } from './behavior.js';
 import { applyRank, nearestEnemy, strike } from './combat.js';
 import { MD, MW, NEU, NP, TOWN0, players } from './config.js';
@@ -45,6 +46,7 @@ function bandits() {
     u.raid = victim; u.raidAt = spots.indexOf(town);
     if (k % 3 === 0) { u.rank = 1; setMax(u); u.hp = u.maxHp; applyRank(u); }
   }
+  sfx('bandits', victim === 0 ? 0 : 1);
   toast(victim === 0 ? `¡BANDIDOS CERCA DE ${town.name}!` : 'BANDIDOS ASALTAN PUEBLOS DEL RIVAL', victim === 0 ? 'bad' : '', victim === 0 ? { x: cellX(at), z: cellZ(at) } : null);
   return true;
 }
@@ -66,6 +68,7 @@ export const raidersAt = (s, inside) => inside.some(u => u.side === NEU && u.rai
 // ---------- mercenarios ----------
 function mercs() {
   ev.merc = { t: MERC.time, hired: players().map(() => false) };
+  sfx('mercs');
   toast(`MERCENARIOS: ${MERC.types.length} VETERANOS POR ${MERC.cost} DE ORO (${MERC.time} S)`, 'good');
   return true;
 }
@@ -78,6 +81,7 @@ export function hireMercs(sd) {
   const c = spots[homeOf(sd)], e = mercEntry(c), list = [];
   MERC.types.forEach((t, k) => { const u = spawnAt(sd, t, cellX(e) + (k % 2) * 1.2, cellZ(e) + (k >> 1) * 1.2, Math.atan2(c.z - cellZ(e), c.x - cellX(e))); u.rank = MERC.rank; setMax(u); u.hp = u.maxHp; applyRank(u); list.push(u); });
   orderMove(list, c.x, c.z, false);
+  if (sd === 0) sfx('march');
   if (sd === 0) toast('MERCENARIOS CONTRATADOS: LLEGAN POR EL BORDE DEL MAPA', 'good', { x: cellX(e), z: cellZ(e) });
   return true;
 }
@@ -103,6 +107,7 @@ function caravan() {
   if (!inMain[from] || !inMain[to]) return false;
   const f = bfs([to]); if (f[from] >= 1e9) return false;
   spawnCart(from, f, true); ev.cara = { n: CARAVAN_CARTS - 1, t: CARAVAN_GAP, from, f };   // los demás carros salen detrás, en fila
+  sfx('caravan');
   toast(`UNA CARAVANA DE ${CARAVAN_CARTS} CARROS CRUZA EL MAPA: ${CARAVAN_GOLD} DE ORO PARA QUIEN LA DETENGA`, 'good', { x: cellX(from), z: cellZ(from) });
   return true;
 }

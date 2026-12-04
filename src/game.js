@@ -59,7 +59,7 @@ export function startRitual(side, c) {
   st.gold -= GAME.ritualCost; c = cityOk(side, c); st.ritual = { state: 'ritual', t: GAME.ritualTime, c };
   burst(spotPos(spots[TEMP0 + c], 1), [0xffe9a0, 0xffffff], 20, 2.5, 6, 1, .24);
   if (side === 0) { sfx('ritual'); toast('EL RITUAL HA COMENZADO EN EL TEMPLO', 'good', spots[TEMP0]); track('ritual_start'); refreshPanel(); }
-  else toast('EL RIVAL HA COMENZADO UN RITUAL EN SU TEMPLO', 'bad');
+  else { toast('EL RIVAL HA COMENZADO UN RITUAL EN SU TEMPLO', 'bad'); sfx('ritual', side); }
   return true;
 }
 export function summonGod(side) {
@@ -92,7 +92,7 @@ function updateProduction(dt) {
       q[0].t -= dt;
       if (q[0].t <= 0) {
         const it = q.shift(), c = cityOk(side, it.c), u = spawnUnit(side, it.type, BARR0, c); statMade(side);
-        if (side === 0) { sfx('ready'); floatText(spotPos(spots[BARR0 + c], 4.5), uname(0, it.type) + ' LISTO', '#8ad8f0', 9); refreshPanel(); }
+        if (side === 0) { sfx('ready', 0, it.type); floatText(spotPos(spots[BARR0 + c], 4.5), uname(0, it.type) + ' LISTO', '#8ad8f0', 9); refreshPanel(); }
         burst(u.pos, [0xffffff, TEAM[side].l], 6, 1.5, 2, .4, .16);
       }
     }
@@ -174,7 +174,7 @@ export function startGame() {
     return { side: sd, civ: c, css: TEAM[sd].css, me: sd === 0, sub: sd === 0 ? (b ? b.name : '') : `${leaderOf(sd)}${ai?.P?.name ? ' · ' + ai.P.name : ''}` }; });
   showVersus({ players: players_, geo: geoR?.mix ? geoR.mix[0] : scen, geoName: GEO.NAME[scen] }, beginGame);
 }
-function beginGame() { startMusic(); $('ui').classList.remove('hidden-ui'); state = 'play'; startIntro(); $('miniWrap').dataset.tip = GEO.NAME[scen] + ': ' + (GEO.DESC[scen] || ''); toast('MAPA: ' + GEO.NAME[scen] + (geoR?.mix ? ': ' + geoR.mix.map(k => GEO.NAME[k]).join(' + ') : '')); { const b = BONUS[civOf(0).id]; if (b) toast(`${civOf(0).name} · ${b.name}: ${b.text.toUpperCase()}`, 'good'); } resetFog(true); S.campRun?.begin(); S.selBld = null; S.selSpot = null; updateCtx(); track('game_start', { seed, diff: S.diff, map: scen }); }
+function beginGame() { startMusic(); sfx('start'); $('ui').classList.remove('hidden-ui'); state = 'play'; startIntro(); $('miniWrap').dataset.tip = GEO.NAME[scen] + ': ' + (GEO.DESC[scen] || ''); toast('MAPA: ' + GEO.NAME[scen] + (geoR?.mix ? ': ' + geoR.mix.map(k => GEO.NAME[k]).join(' + ') : '')); { const b = BONUS[civOf(0).id]; if (b) toast(`${civOf(0).name} · ${b.name}: ${b.text.toUpperCase()}`, 'good'); } resetFog(true); S.campRun?.begin(); S.selBld = null; S.selSpot = null; updateCtx(); track('game_start', { seed, diff: S.diff, map: scen }); }
 export function endGame(win, surrender = false) {
   state = 'end'; $('menu').hidden = true; S.menuOpen = false; $('ui').classList.add('hidden-ui'); $('toast').hidden = true; $('pause').hidden = true;
   const s = win ? (lastFallen || spots[BASE1]) : spots[BASE0];
@@ -244,6 +244,9 @@ function spawnGuards() {
 // campos de camino hacia cada sitio: se rehacen cuando una regla de la geografía abre o cierra casillas
 export function refreshFields() { fields = spots.map(sp => fieldAround(sp.x, sp.z, sp.kind === 'base' ? 5.6 : sp.kind === 'town' ? 2.6 : 3.2)); }
 export const capR = s => s.keep ? keepR(s) : s.fortified ? 5.7 : 3.9;   // radio del círculo de conquista
+// velocidad de conquista según cuántas unidades conquistan a la vez: (n/8)^0.7, con tope 1.75
+// (1 unidad ≈ 4 veces más lenta que 8; 3 ≈ la mitad; 8 = la velocidad base; a partir de ~18 ya no acelera más)
+export const capSpeed = n => n > 0 ? Math.min(1.75, (n / 8) ** .7) : 0;
 // arqueros de la muralla en reposo: pasean un poco por su tramo (sin pisar las puertas), se paran unos segundos mirando hacia fuera
 // y respiran; al andar se balancean. Si acaban de disparar, se quedan quietos mirando a su blanco
 const WALK = .7, SPAN = 1.9;   // velocidad al pasear (casillas/s) y cuánto se alejan de su puesto a cada lado
@@ -285,6 +288,7 @@ function castleDefense(dt) {
       sh.cd = GAME.wallCd * WALL_LV.cd[lv]; const from = new THREE.Vector3(sh.x, sh.arch.g.position.y + 1, sh.z), src = { side: own, vis: seenAt(from), def: {} };
       sh.arch.g.rotation.y = Math.atan2(best.pos.x - sh.x, best.pos.z - sh.z);   // el arquero se gira hacia el más cercano
       for (const [, u] of foes.slice(0, WALL_LV.targets[lv])) { shoot(from, u.pos, 0); damage(src, u, GAME.wallDmg * WALL_LV.dmg[lv]); }
+      if (src.vis) sfx('volley');
     }
   }
 }
@@ -294,7 +298,7 @@ export function upgradeWall(side, c = homeOf(side)) {   // c: ciudad cuya murall
   if (state !== 'play' || b.side !== side || lv >= 3 || st.gold < WALL_LV.cost[lv + 1]) { if (side === 0) sfx('deny'); return false; }
   st.gold -= WALL_LV.cost[lv + 1]; b.wallLvl = lv + 1; const f = forts[c]; wallLevelLook(f, b.wallLvl);
   for (const sh of f.shooters || []) burst(new THREE.Vector3(sh.x, sh.arch.g.position.y + 1, sh.z), [RANKS[b.wallLvl].hex, 0xffffff], 5, 2, 3, .6, .18);
-  if (side === 0) { sfx('upgrade'); toast(`MURALLA DE ${RANKS[b.wallLvl].name}: SUS ARQUEROS DISPARAN MÁS FUERTE Y MÁS LEJOS`, 'good', b); addMoment('MURALLA DE ' + RANKS[b.wallLvl].name); refreshPanel(); }
+  if (side === 0) { sfx('upgrade', 0, 'wall'); toast(`MURALLA DE ${RANKS[b.wallLvl].name}: SUS ARQUEROS DISPARAN MÁS FUERTE Y MÁS LEJOS`, 'good', b); addMoment('MURALLA DE ' + RANKS[b.wallLvl].name); refreshPanel(); }
   return true;
 }
 function updateTowns(dt) {
@@ -308,20 +312,20 @@ function updateTowns(dt) {
     if (s.owner === -1) {
       const present = players().filter(sd => here[sd]);   // conquista quien esté solo en el círculo
       for (const sd of players()) {
-        if (present.length === 1 && present[0] === sd) { s.prog[sd] = (s.prog[sd] || 0) + dt / GAME.capture * (bonusOf(sd).capture || 1); cheer(sd); } else s.prog[sd] = Math.max(0, (s.prog[sd] || 0) - dt / GAME.capture / 2);
+        if (present.length === 1 && present[0] === sd) { s.prog[sd] = (s.prog[sd] || 0) + dt / GAME.capture * capSpeed(here[sd]) * (bonusOf(sd).capture || 1); cheer(sd); } else s.prog[sd] = Math.max(0, (s.prog[sd] || 0) - dt / GAME.capture / 2);
         if (s.prog[sd] >= 1 && s.owner === -1) { s.prog.fill(0); setOwner(s, sd); }
       }
     } else {
       const own = s.owner, ens = players().filter(sd => sd !== own && here[sd]), en = ens[0] ?? -1;
       if ((ens.length || raidersAt(s, inside)) && !here[own]) {   // un rival o bandidos que asaltan este pueblo, sin defensores
-        s.lose += dt / (GAME.capture * 2) * (en >= 0 ? bonusOf(en).capture || 1 : 1); if (en >= 0) cheer(en);
+        s.lose += dt / (GAME.capture * 2) * (en >= 0 ? capSpeed(ens.reduce((a, sd) => a + here[sd], 0)) * (bonusOf(en).capture || 1) : 1); if (en >= 0) cheer(en);
         if (own === 0) raiseAlarm(p, `¡TE ESTÁN QUITANDO ${s.name}!`);
         if (s.lose >= 1) { s.lose = 0; setOwner(s, -1); }
       } else s.lose = Math.max(0, s.lose - dt / GAME.capture);
       if (!s.camp && s.owner >= 0 && (s.towerCd -= dt) <= 0) {
         let best = null, bd = towerRange(s);
         for (const u of UGRID.near(p.x, p.z, bd, _nearTown)) if (u.side !== s.owner) { const d = u.pos.distanceTo(p); if (d < bd) { bd = d; best = u; } }
-        if (best) { s.towerCd = s.watch ? GAME.watchCd : GAME.towerCd; shoot(s.tower, best.pos, 0); damage({ side: s.owner, vis: s.vis, def: {} }, best, towerDmg(s)); }
+        if (best) { s.towerCd = s.watch ? GAME.watchCd : GAME.towerCd; shoot(s.tower, best.pos, 0); if (s.vis) sfx('volley'); damage({ side: s.owner, vis: s.vis, def: {} }, best, towerDmg(s)); }
       }
     }
   }
@@ -338,7 +342,7 @@ export function updateGame(dt) {
     const a = arrows[i]; a.t += dt * (a.sp || 4); const k = Math.max(0, Math.min(1, a.t));   // t < 0: bala de una ráfaga que aún no ha salido
     a.m.position.copy(a.a).lerp(a.b, k); a.m.position.y += Math.sin(k * Math.PI) * (a.arc || 1.2);
     if (a.stone) a.m.rotation.x += dt * 6; else a.m.lookAt(a.b);
-    if (a.t >= 1) { a.onHit?.(); if (a.stone && a.m.visible) burst(a.b, [0x8a7a68, 0x6a6266], 6, 2.5, 3, .5, .2); dropBox(a.m); arrows.splice(i, 1); }
+    if (a.t >= 1) { a.onHit?.(); if (a.stone && a.m.visible) { burst(a.b, [0x8a7a68, 0x6a6266], 6, 2.5, 3, .5, .2); sfx('stone'); } dropBox(a.m); arrows.splice(i, 1); }
   }
   alarm.cool -= dt;
   for (let c = 0; c < NP; c++) if (spots[c].hp <= 0) conquer(c);

@@ -1,9 +1,9 @@
 // Interfaz: barra superior, héroes, panel de selección y herramientas.
-import { ac, audio, master, sfx, startMenuMusic, startMusic } from './audio.js';
+import { ac, audio, master, setVolumes, sfx, startMenuMusic, startMusic } from './audio.js';
 import { SHAPES } from './behavior.js';
 import { civOf, uname } from './civs.js';
 import { assign, repairGates } from './combat.js';
-import { ALLT, ALT0, BARR0, BASE1, GAME, NP, RANKS, SIEGE, TEAM, TEMP0, TYPES, UNITS, WALL_LV, players } from './config.js';
+import { ALLT, ALT0, ART, BARR0, BASE1, GAME, NP, RANKS, SIEGE, TEAM, TEMP0, TYPES, UNITS, WALL_LV, players } from './config.js';
 import { ping } from './effects.js';
 import { TOWN_LV, cancelQueue, capOf, endGame, enqueue, startRitual, summonGod, heroCount, heroOf, heroesOf, incomeOf, newGame, townIncNow, popOf, state, summonHero, towerDmg, towerRange, upgradeTown, upgradeWall } from './game.js';
 import { focusOn, heroButton, syncTouch } from './input.js';
@@ -38,10 +38,16 @@ function renderSiege() {
   if (key === siegeKey) return; siegeKey = key; const el = $('siege'); el.hidden = !hit.length;
   el.innerHTML = hit.map(s => { const k = Math.max(0, Math.round(s.hp / GAME.baseHp * 100)); return `<button type="button" data-sg="${spots.indexOf(s)}" title="Ir a tu fortaleza">¡ASEDIAN ${civOf(s.civ ?? s.side).name}! <i><b style="width:${k}%"></b></i>${k} %</button>`; }).join('');
 }
+let goldShown = 0, goldLast = 0;
+// reinicia la animación de una clase (bump, spend…) aunque ya estuviera puesta
+const uiPulse = (el, c) => { el.classList.remove('bump', 'spend'); void el.offsetWidth; el.classList.add(c); };
 export function updateHud() {
   renderSiege();
   const st = sideState[0], owned = sd => spots.filter(s => s.owner === sd).length;
-  $('gold').textContent = Math.floor(st.gold);
+  // revamp (UI feel): el oro cuenta hasta su valor en vez de saltar, y bota (o parpadea en rojo al gastar) cuando cambia de golpe
+  const gReal = Math.floor(st.gold), gEl = $('gold');
+  if (!ART.ui) goldShown = gReal; else { const j = gReal - goldLast, d = gReal - goldShown; if (Math.abs(j) >= 15) uiPulse(gEl, j > 0 ? 'bump' : 'spend'); goldShown = Math.abs(d) <= 1 ? gReal : goldShown + Math.round(d * .4) || gReal; }
+  goldLast = gReal; gEl.textContent = goldShown;
   $('rate').textContent = '+' + String(Math.round(incomeOf(0) * 10) / 10).replace('.', ',') + '/S';
   $('pop').textContent = popOf(0); $('cap').textContent = capOf(0);
   const m = ev.merc, showM = !!m && !m.hired[0]; $('merc').hidden = !showM;   // oferta de mercenarios
@@ -297,6 +303,11 @@ export function init() {
   $('mSurrender').addEventListener('click', () => { track('menu_surrender'); endGame(false, true); });
   $('mQuit').addEventListener('click', () => { track('menu_quit'); newGame(1 + Math.floor(Math.random() * 99999)); });
   const sndLabel = () => { $('snd').textContent = '♪ ' + (S.soundOn ? 'SÍ' : 'NO'); const m = $('sndMenu'); if (m) m.textContent = '♪ SONIDO: ' + (S.soundOn ? 'SÍ' : 'NO'); };
+  // volumen de la música y de los efectos (pausa): de 0 a 10, se oye al moverlo y se recuerda
+  for (const [id, key, probe] of [['volMus', 'musVol', null], ['volSfx', 'sfxVol', 'select']]) {
+    const el = $(id); if (!el) continue; el.value = Math.round(S[key] * 10); $(id + 'N').textContent = el.value;
+    el.addEventListener('input', () => { S[key] = el.value / 10; $(id + 'N').textContent = el.value; setVolumes(); if (probe) sfx(probe); try { localStorage.setItem('imperium-vol', JSON.stringify([S.musVol, S.sfxVol])); } catch (e) {} });
+  }
   sndLabel(); $('sndMenu')?.addEventListener('click', () => $('snd').click());   // el mismo interruptor en el menú principal
   $('snd').addEventListener('click', () => { S.soundOn = !S.soundOn; sndLabel(); try { localStorage.setItem('imperium-sound', S.soundOn ? '1' : '0'); } catch (e) {} if (S.soundOn && state === 'play') startMusic(); else if (S.soundOn && state === 'menu') startMenuMusic(); if (audio()) master.gain.setTargetAtTime(S.soundOn ? .9 : 0, ac.currentTime, .05); });
 }

@@ -355,11 +355,12 @@ export function generate(newSeed, tries = 0) {
         const pp = polar(f, x + .5, z + .5); if (pp && Math.abs(pp[0] - wallR(f, pp[1]) * q) < 1.2 && angDiff(pp[1], ga) * pp[0] < 2.2) gateCell[idx(x, z)] = g.id; } }
   });
   for (const s of spots) s.node = nearestNode(s.x, s.z);
-  // equilibrio: distancia por camino de cada fortaleza a sus 3 pueblos más cercanos de su mitad; si difiere más de un 18 %, otra semilla
-  if (geoR && tries < 8 && NP === 2) {
-    const near = sd => { const f = bfs([spots[sd].node]), d = spots.filter(s => s.kind === 'town' && !s.camp && !s.keep && !s.watch && (s.x >= MW / 2) === !!sd).map(s => f[s.node]).sort((a, b) => a - b).slice(0, 3); return d.length ? d.reduce((a, b) => a + b, 0) / d.length : 1e9; };
-    const a = near(0), b = near(1), reach = bfs([spots[BASE0].node])[spots[BASE1].node];
-    if (reach >= 1e9 || a >= 1e8 || b >= 1e8 || Math.abs(a - b) / Math.max(a, b) > .18) return generate(newSeed + 15485863, tries + 1);
+  // equilibrio: distancia por camino de cada fortaleza a sus 4 pueblos libres más cercanos de su mitad (sin contar los fortificados, que no se toman
+  // al principio) y a los 2 primeros fortificados; si cualquiera de las dos difiere más de un 12 %, otra semilla
+  if (geoR && tries < 12 && NP === 2) {
+    const near = (sd, fort, n) => { const f = bfs([spots[sd].node]), d = spots.filter(s => s.kind === 'town' && !s.camp && !s.keep && !s.watch && !!s.fortified === fort && (s.x >= MW / 2) === !!sd).map(s => f[s.node]).sort((a, b) => a - b).slice(0, n); return d.length ? d.reduce((a, b) => a + b, 0) / d.length : 1e9; };
+    const off = (a, b) => (a >= 1e8) !== (b >= 1e8) || (a < 1e8 && Math.abs(a - b) / Math.max(a, b) > .12), reach = bfs([spots[BASE0].node])[spots[BASE1].node];
+    if (reach >= 1e9 || off(near(0, false, 4), near(1, false, 4)) || off(near(0, true, 2), near(1, true, 2))) return generate(newSeed + 15485863, tries + 1);
   }
   // río clásico: dos sitios donde se puede construir un puente (lejos de los vados y de los pueblos)
   bridgeSites = [];

@@ -4,6 +4,9 @@ import * as THREE from 'three';
 THREE.ColorManagement.enabled = false;   // colores tal cual, sin conversión sRGB: va aquí porque este módulo se evalúa antes que ningún otro que cree colores
 // ---------- Ajustes ----------
 export const CFG = { lines: 360, maxScale: 16, sat: 1.04 };
+// revamp de arte (docs/art-bible.md): cada capa se puede apagar para comparar antes/después (__game.art en la consola)
+// grade: sombras frías y luces cálidas en el post · life: respiración, squash & stretch y aparición con rebote · vfx: destello de impacto y giro de las partículas · ui: contadores que cuentan y botan
+export const ART = { grade: true, life: true, vfx: true, ui: true };
 export const mixHex = (a, b, t) => { const ar = a >> 16 & 255, ag = a >> 8 & 255, ab = a & 255; return (Math.round(ar + ((b >> 16 & 255) - ar) * t) << 16) | (Math.round(ag + ((b >> 8 & 255) - ag) * t) << 8) | Math.round(ab + ((b & 255) - ab) * t); };
 // Paleta del terreno: apagada para que las unidades (saturadas y con contorno) destaquen
 export const TP = { lush: 0x6ea653, grass: 0x7db45b, grass2: 0x8bbd61, dry: 0x9fc56c, sand: 0xdccb95, cliff: 0x8a7656, cliffS: 0xbfae7e,
@@ -45,9 +48,11 @@ export const GAME = { startGold: 220, income: 1, townIncome: 1.3, townDecay: .08
 // targets: a cuántos enemigos distintos dispara cada arquero en cada andanada
 export const WALL_LV = { cost: [0, 150, 260, 420], dmg: [1, 1.3, 1.6, 2], range: [0, 1, 2, 3], cd: [1, .9, .8, .7], targets: [2, 2, 3, 4] };
 // dificultad: fácil usa la IA simple con menos oro; normal, la IA smart con el mismo oro que el jugador; difícil decide más a menudo, concentra el fuego, contrarresta casi siempre,
-// mejora antes sus pueblos, retira antes a sus heridos y tiene un 12 % más de oro (sin eso empataba con normal en la simulación)
+// mejora antes sus pueblos y retira antes a sus heridos, con el mismo oro que el jugador. Además elige objetivos según la defensa que ha visto
+// (weigh: cuánto pesa esa defensa frente al camino), repliega a las tropas que pelean en clara desventaja (regroup: a partir de cuántas veces su fuerza)
+// y ataca siempre en masa (mass). Sin el 12 % de oro extra que tenía antes, gana a normal lo mismo que antes con él (docs/balance.md)
 // plan: segundos entre decisiones de la IA smart · focus: cada tropa elige objetivo en vez de atacar al más cercano
-export const DIFF = { easy: { inc: .7, attackAt: 7, hero: false, brain: 'simple', label: 'FÁCIL' }, normal: { inc: 1, attackAt: 6, hero: true, brain: 'smart', plan: 1, focus: false, label: 'NORMAL' }, hard: { inc: 1.12, attackAt: 5, hero: true, brain: 'smart', plan: .5, focus: true, counter: .9, eco: .7, retreat: .38, label: 'DIFÍCIL' } };
+export const DIFF = { easy: { inc: .7, attackAt: 7, hero: false, brain: 'simple', label: 'FÁCIL' }, normal: { inc: 1, attackAt: 6, hero: true, brain: 'smart', plan: 1, focus: false, label: 'NORMAL' }, hard: { inc: 1, attackAt: 5, hero: true, brain: 'smart', plan: .5, focus: true, counter: .9, eco: .7, retreat: .38, weigh: .4, regroup: 2.5, mass: true, label: 'DIFÍCIL' } };
 // sitios: fortalezas, cuarteles, salones de héroes (ALT) y templos (TEMP) de cada bando; después, los pueblos
 // jugadores en la partida (2 a 5) y posición de cada edificio en spots: castillos, cuarteles, salones de héroes y templos (uno por jugador), y después los pueblos
 export let NP = 2;

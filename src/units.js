@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { orderMove } from './behavior.js';
 import { CIV_SLOT, civOf, defOf } from './civs.js';
-import { ALT0, BARR0, CAN_GATE, GAME, MD, MW, NEU, RANKS, TEAM, TEMP0, TYPES, mixHex } from './config.js';
+import { ALT0, ART, BARR0, CAN_GATE, GAME, MD, MW, NEU, RANKS, TEAM, TEMP0, TYPES, mixHex } from './config.js';
 import { GEOT, HM, cellOf, gateCell, gateList, roadCell, spots } from './map.js';
 import { NBO, cellX, cellZ, inMain, nearestNode, stepMask, walk } from './nav.js';
 import { BOX, FLASH, HULLMAT, VCMAT, basic, collectParts, discGeo, mergeBoxes, part, ring, ringGeo, world } from './render.js';
@@ -209,6 +209,13 @@ export function place(u, dt = 0) {
     u.capT -= dt; u.body.position.y += Math.abs(Math.sin(performance.now() / 120 + u.id * 1.7)) * .5;
     if (u.capAt && !u.moving) { const dx = u.capAt.x - u.pos.x, dz = u.capAt.z - u.pos.z; if (dx * dx + dz * dz > .25) { u.g.rotation.y = Math.atan2(dx, dz); u.fwd.set(dx, 0, dz).normalize(); } }
   }
+  if (ART.life) {   // revamp: vida y elasticidad (squash & stretch). Al aparecer da un bote, al pisar se aplasta, quieta respira (cada una a su ritmo) y al recibir se encoge
+    const now = performance.now() / 1000; let sy = 1;
+    u.popT = (u.popT ?? .45) - dt; if (u.popT > 0) { const k = 1 - u.popT / .45; sy = k < .4 ? .6 + k / .4 * .55 : 1 + .15 * Math.cos((k - .4) / .6 * Math.PI * 1.5) * (1 - k) / .6; }
+    else if (u.moving) sy = 1 - (1 - Math.abs(Math.sin(u.bob))) * .07 + Math.abs(Math.sin(u.bob)) * .03;
+    else if (u.type !== 'cart' && u.type !== 'ram' && u.type !== 'catapult') sy = 1 + Math.sin(now * 2.1 + u.id * 1.37) * .018;
+    sy -= u.hitT * .5; const sxz = 1 / Math.sqrt(Math.max(.3, sy)); u.body.scale.set(sxz, sy, sxz);
+  } else if (u.body.scale.y !== 1) u.body.scale.set(1, 1, 1);
   const fl = u.flash > 0; if (fl !== u.flashOn) { u.flashOn = fl; u.mesh.material = fl ? FLASH : VCMAT; }   // destello blanco al recibir daño
   if (u.banner) { u.banner.visible = u.type === 'hero' || (!!u.leader && u.id % 4 === 0); if (u.banner.visible) u.banner.rotation.y = Math.sin(performance.now() / 400 + u.id) * .25; }   // estandartes de la escolta
   const s = sel.has(u); u.selR.visible = s; if (s) u.selR.scale.setScalar(1 + Math.sin(performance.now() / 120) * .06);

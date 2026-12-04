@@ -1,6 +1,6 @@
 // Renderizador, escena, cámara, post-proceso, materiales y fusión de piezas en mallas.
 import * as THREE from 'three';
-import { CFG, INK, MD, MW } from './config.js';
+import { ART, CFG, INK, MD, MW } from './config.js';
 
 // ---------- Render retro (estilo Tank-less) ----------
 export const canvas = document.getElementById('c');
@@ -8,11 +8,17 @@ export const gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefe
 gl.setPixelRatio(1); gl.outputColorSpace = THREE.LinearSRGBColorSpace;
 export const target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
 const post = new THREE.ShaderMaterial({
-  uniforms: { tDiffuse: { value: target.texture }, uSat: { value: CFG.sat }, uVig: { value: .28 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uFade: { value: 1 } },
+  uniforms: { tDiffuse: { value: target.texture }, uSat: { value: CFG.sat }, uVig: { value: .28 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uFade: { value: 1 },
+    uGrade: { value: 1 }, uShade: { value: new THREE.Color(0x2a3870) }, uWarm: { value: new THREE.Color(0xfff0d0) } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
   // saturación, tinte de la luz de cada geografía, viñeteado suave en las esquinas y fundido a negro (transiciones)
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uSat, uVig, uFade; uniform vec3 uTint; varying vec2 vUv;
-  void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb * uTint; float l = dot(c, vec3(.299,.587,.114)); c = mix(vec3(l), c, uSat);
+  // gradación (revamp de arte): las sombras tiran al color de sombra de la geografía y las luces se calientan un poco (hue shift de ilustración),
+  // con una curva en S suave que da cuerpo sin aplastar los negros del contorno; uGrade = 0 la apaga
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uSat, uVig, uFade, uGrade; uniform vec3 uTint, uShade, uWarm; varying vec2 vUv;
+  void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb * uTint; float l = dot(c, vec3(.299,.587,.114));
+    vec3 g = mix(c, c * mix(vec3(1.), uShade * 2.2, .34), (1. - smoothstep(.12, .55, l)) * smoothstep(.02, .12, l));
+    g = mix(g, g * uWarm, smoothstep(.6, .95, l) * .35); g = mix(g, g * g * (3. - 2. * g), .2);
+    c = mix(c, g, uGrade); l = dot(c, vec3(.299,.587,.114)); c = mix(vec3(l), c, uSat);
     vec2 d = vUv - .5; c *= 1. - uVig * smoothstep(.28, .75, dot(d, d) * 2.2); gl_FragColor = vec4(c * uFade, 1.); }`,
   depthTest: false, depthWrite: false });
 export const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -41,12 +47,15 @@ const LIGHTS = {
   costa: { sun: 0xfff0d0, si: 2.25, sky: 0xe0f0ff, gnd: 0x4a6ab0, hi: 1.25, bg: 0x84d0f0, tint: [1.01, 1, 1] },
   ruinas: { sun: 0xf8f0e0, si: 2.05, sky: 0xe8e4f0, gnd: 0x6a5a7a, hi: 1.25, bg: 0xb8c8d0, tint: [1.01, .99, .97] },
 };
+// color de sombra de la gradación por geografía (si no lo lleva, el azul frío por defecto): cálido en el desierto y el cañón, verde en el bosque, violeta en la caldera
+const SHADE = { barrancos: 0x5a3a6a, oasis: 0x6a4a6a, canon: 0x5a3a5a, lago: 0x4a2a4a, bosque: 0x2a4a50, delta: 0x2a4a48, helado: 0x2a4a80 };
 export function setGeoLight(key) {
-  const L = LIGHTS[key] || LIGHTS.def;
+  const L = LIGHTS[key] || LIGHTS.def; post.uniforms.uShade.value.setHex(SHADE[key] ?? 0x2a3870);
   sun.color.setHex(L.sun); sun.intensity = L.si; hemi.color.setHex(L.sky); hemi.groundColor.setHex(L.gnd); hemi.intensity = L.hi;
   SKY.setHex(L.bg); post.uniforms.uTint.value.set(...L.tint);
 }
 export const setFade = k => { post.uniforms.uFade.value = k; };
+export const syncArt = () => { post.uniforms.uGrade.value = ART.grade ? 1 : 0; };
 // ---------- Materiales ----------
 export const grad = new THREE.DataTexture(new Uint8Array([120, 195, 255]), 3, 1, THREE.RedFormat);
 grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
