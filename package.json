@@ -11,7 +11,8 @@
     "bench": "node tools/bench.mjs",
     "balance": "node tools/balance.mjs",
     "shots": "node tools/shots.mjs",
-    "shots:ayuda": "node tools/shots-ayuda.mjs"
+    "shots:ayuda": "node tools/shots-ayuda.mjs",
+    "audio": "node tools/audio.mjs"
   },
   "devDependencies": {
     "acorn": "^8.14.0",
