@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { layout, orderMove } from './behavior.js';
 import { damageFx, setOwner, templeFx } from './buildings.js';
 import { alarm, assign, corpses, gateLook, promote } from './combat.js';
-import { CFG, MD, MW } from './config.js';
+import { ART, CFG, MD, MW } from './config.js';
 import { dropBox } from './effects.js';
 import { updateFog } from './fog.js';
 import { endIntro, enqueue, fields, heroOf, newGame, state, summonHero, updateGame, upgradeTown } from './game.js';
@@ -13,7 +13,7 @@ import { GEOT, HM, gateList, geoR, parseCode, roadCell, scen, spots, surfY, wall
 import { drawMinimap } from './minimap.js';
 import { walk } from './nav.js';
 import { _h, applyRes, drawOverlay } from './overlay.js';
-import { camera, fogU, gl, postCam, postScene, scene, setFade, target, world } from './render.js';
+import { camera, fogU, gl, postCam, postScene, scene, setFade, syncArt, target, world } from './render.js';
 import { S } from './state.js';
 import { makeAI } from './ai.js';
 import { ev, triggerEvent } from './events.js';
@@ -90,7 +90,7 @@ function frameBody(now) {
       if (c.t > 8) c.g.position.y -= dt * .45;
       if (c.t > 10.5) { world.remove(c.g); corpses.splice(i, 1); }
     }
-    for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i], k = p.t / p.life; p.t -= dt; p.v.y -= (p.g ?? 9) * dt; p.m.position.addScaledVector(p.v, dt); p.m.scale.setScalar(Math.max(.01, p.grow ? p.s * (.5 + (1 - k) * .8) * Math.min(1, k * 3) : p.s * k)); if (p.t <= 0) { dropBox(p.m); puffs.splice(i, 1); } }
+    for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i], k = p.t / p.life; p.t -= dt; p.v.y -= (p.g ?? 9) * dt; p.m.position.addScaledVector(p.v, dt); if (p.spin) { p.m.rotation.x += p.spin * dt; p.m.rotation.y += p.spin * .7 * dt; } p.m.scale.setScalar(Math.max(.01, p.grow ? p.s * (.5 + (1 - k) * .8) * Math.min(1, k * 3) : p.s * k)); if (p.t <= 0) { dropBox(p.m); puffs.splice(i, 1); } }
   }
   for (const s of spots) if (s.anim > 0 && s.group) {   // conquista: el pueblo da un bote y la bandera sube por el mástil
     s.anim = Math.max(0, s.anim - dt); const k = s.anim / 1.4, t = 1.4 - s.anim;
@@ -100,6 +100,7 @@ function frameBody(now) {
   if (alarm.t > 0) alarm.t -= dt;
   if (state === 'play' && (fogT -= dt) <= 0) { fogT = .2; updateFog(); }
   fogU.uTime.value = now / 1000;
+  syncArt();
   gl.setRenderTarget(target); gl.render(scene, camera); gl.setRenderTarget(null); gl.render(postScene, postCam);
   drawOverlay(live ? dt : 0);
   if ((miniT -= dt) <= 0) { miniT = .15; drawMinimap(); }
@@ -115,7 +116,7 @@ function mapShot(w = 1536) {
   for (let j = 0; j < h; j++) im.data.set(px.subarray((h - 1 - j) * w * 4, (h - j) * w * 4), j * w * 4);
   x.putImageData(im, 0, 0); return c.toDataURL('image/png');
 }
-window.__game = { mapShot, audioLab, SFX_LIST, CRITTERS, WEATHER: WEA, ambientInfo, S, gl, units, triggerEvent, ev, R, buildBridge, breakBridge, startChop, get scen() { return scen; },
+window.__game = { mapShot, art: ART, audioLab, SFX_LIST, CRITTERS, WEATHER: WEA, ambientInfo, S, gl, units, triggerEvent, ev, R, buildBridge, breakBridge, startChop, get scen() { return scen; },
   // pruebas: pone un cerebro de IA en un bando (diff: dificultad base; over: ajustes que la sobrescriben) o se lo quita con diff = null
   setAI(sd, diff, brain, over) { sideState[sd].ai = diff ? makeAI(sd, diff, brain, over?.persona) : null; if (over && sideState[sd].ai) { const A = sideState[sd].ai; A.Df = { ...A.Df, ...over }; if (over.inc != null) A.inc = over.inc; } }, get spots() { return spots; }, sideState, enqueue, summonHero, assign, heroOf, sel, command, setSelection, setOwner, get state() { return state; },
   step(n) { for (let i = 0; i < n && state === 'play'; i++) updateGame(.05); }, cam(x, z, d) { focusOn(x, z, true); if (d) S.camGoal = S.camDist = d; }, orderMove, upgradeTown, selectSpot, layout, get corpses() { return corpses; }, get stats() { return STATS; }, civs: () => [0, 1].map(sd => civOf(sd).id), spawnAt, dbg: () => ({ geoR, world, roadCell, fields, walk, HM, GEOT, MW, wallHit, promote, gateList, pickGate, gateLook, THREE }) };

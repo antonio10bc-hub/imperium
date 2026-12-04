@@ -1,7 +1,9 @@
 /* Layout (PC): mapa a pantalla completa; oro arriba-izq, territorio arriba-centro, avisos arriba-der, héroes a la izquierda; barra inferior con minimapa, panel de selección y herramientas */
 :root{--ink:#0f0f1b;--paper:#e8f0d0;--paper2:#d4e0b8;--yellow:#e8c870;--cyan:#8ad8f0;--pink:#d83a4a;--blue:#3a6ad8;--red:#d83a4a;--gold:#e8c870;--mute:#5e5a54;
  --bar:#1c1e2b;--bar2:#262a3b;--bar3:#323850;--txt:#e8ecdc;--dim:#8f94a8;--barH:86px;
- --font:'Silkscreen',ui-monospace,Menlo,monospace;color-scheme:dark}
+ --font:'Silkscreen',ui-monospace,Menlo,monospace;color-scheme:dark;
+ /* motion design system (docs/art-bible.md): duraciones por tipo de evento y curvas de salida rápida con rebote como mucho del 10 % */
+ --t-micro:90ms;--t-pop:150ms;--t-panel:260ms;--t-reward:600ms;--ease-out:cubic-bezier(.2,.8,.2,1);--ease-pop:cubic-bezier(.3,1.35,.5,1)}
 html,body{height:100%;background:#7fb85c;overflow:hidden;-webkit-user-select:none;user-select:none}
 #c{position:fixed;left:0;top:0;image-rendering:pixelated;display:block;cursor:default;touch-action:none}
 #mini{touch-action:none}
@@ -9,8 +11,9 @@ html,body{height:100%;background:#7fb85c;overflow:hidden;-webkit-user-select:non
 .hud{position:fixed;pointer-events:none;font-family:var(--font)}
 .hud button,#mini,#bar{pointer-events:auto}
 button{font:400 12px/1 var(--font);color:var(--ink);background:var(--yellow);border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);padding:9px 10px 8px;cursor:pointer}
-button:hover{filter:brightness(1.07)}
-button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+button{transition:transform var(--t-micro) var(--ease-out),box-shadow var(--t-micro) var(--ease-out),filter var(--t-micro) linear}
+button:hover:not(:disabled){filter:brightness(1.07);transform:translateY(-1px);box-shadow:0 5px 0 var(--ink)}
+button:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--ink);transition-duration:40ms}
 button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 button:disabled{opacity:.4;cursor:not-allowed;filter:grayscale(.6)}
 kbd{font:400 12px/1 var(--font);border:2px solid currentColor;padding:2px 3px;margin-left:4px;opacity:.7}
@@ -106,7 +109,10 @@ button.alt{background:var(--paper)}
 .rk{display:inline-block;width:12px;height:12px;border:2px solid var(--ink);vertical-align:-1px}
 /* arriba */
 #res{left:max(16px,env(safe-area-inset-left,0px));top:16px;display:flex;align-items:center;gap:8px;background:var(--ink);color:var(--paper);padding:8px 12px;font-size:16px}
-#res b{font-weight:400;color:var(--yellow)}
+#res b{font-weight:400;color:var(--yellow);display:inline-block;transform-origin:50% 80%}
+#res b.bump{animation:uiBump var(--t-reward) var(--ease-pop)} #res b.spend{animation:uiSpend var(--t-panel) steps(3)}
+@keyframes uiBump{0%{transform:scale(1)}18%{transform:scale(1.35,1.2) translateY(-2px);color:#fff4c0}55%{transform:scale(.95,1.05)}100%{transform:none}}
+@keyframes uiSpend{0%,66%{color:var(--red)}100%{color:var(--yellow)}}
 #res small{font-size:12px;color:#9ad86a;margin-right:8px}
 #tug{left:50%;top:16px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--paper);padding:8px 12px;font-size:12px;white-space:nowrap}
 #tug .t0,#tug .c0{color:var(--cyan)} #tug .t1,#tug .c1{color:#f08a96} #tug b{font-weight:400}
@@ -225,7 +231,7 @@ button.alt{background:var(--paper)}
 #vs.go{animation:vsIn 3.4s ease forwards}
 @keyframes vsIn{0%{opacity:0;transform:translate(-50%,-40%) scale(.9)}14%{opacity:1;transform:translate(-50%,-50%) scale(1)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-58%)}}
 .overlay:not([hidden]){animation:ovIn .35s ease}
-.overlay:not([hidden])>.card{animation:cardIn .4s cubic-bezier(.2,1.4,.4,1)}
+.overlay:not([hidden])>.card{animation:cardIn var(--t-panel) var(--ease-pop)}
 @keyframes ovIn{from{opacity:0}to{opacity:1}}
 @keyframes cardIn{from{transform:translateY(18px) scale(.96)}to{transform:none}}
 #loading{transition:opacity .3s}
@@ -374,3 +380,6 @@ body.touch #tools #fullBtn{display:flex}
 .rivals:not(.n1) .arr{width:26px;height:26px;margin-top:-13px;font-size:12px} .rivals:not(.n1) .arr.l{left:3px} .rivals:not(.n1) .arr.r{right:3px}
 .rivals.n3 .tag .who{display:none}
 .rivals.n3 .tag .nm{border-left:2px solid var(--ink);box-shadow:inset 4px 0 0 var(--c)}
+
+/* revamp: quien prefiera menos movimiento no ve los rebotes de la interfaz */
+@media (prefers-reduced-motion:reduce){button{transition:none}#res b.bump,#res b.spend{animation:none}}
