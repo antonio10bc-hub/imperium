@@ -239,6 +239,9 @@ function spawnGuards() {
 // campos de camino hacia cada sitio: se rehacen cuando una regla de la geografía abre o cierra casillas
 export function refreshFields() { fields = spots.map(sp => fieldAround(sp.x, sp.z, sp.kind === 'base' ? 5.6 : sp.kind === 'town' ? 2.6 : 3.2)); }
 export const capR = s => s.keep ? keepR(s) : s.fortified ? 5.7 : 3.9;   // radio del círculo de conquista
+// velocidad de conquista según cuántas unidades conquistan a la vez: (n/8)^0.7, con tope 1.75
+// (1 unidad ≈ 4 veces más lenta que 8; 3 ≈ la mitad; 8 = la velocidad base; a partir de ~18 ya no acelera más)
+export const capSpeed = n => n > 0 ? Math.min(1.75, (n / 8) ** .7) : 0;
 // arqueros de la muralla en reposo: pasean un poco por su tramo (sin pisar las puertas), se paran unos segundos mirando hacia fuera
 // y respiran; al andar se balancean. Si acaban de disparar, se quedan quietos mirando a su blanco
 const WALK = .7, SPAN = 1.9;   // velocidad al pasear (casillas/s) y cuánto se alejan de su puesto a cada lado
@@ -304,13 +307,13 @@ function updateTowns(dt) {
     if (s.owner === -1) {
       const present = players().filter(sd => here[sd]);   // conquista quien esté solo en el círculo
       for (const sd of players()) {
-        if (present.length === 1 && present[0] === sd) { s.prog[sd] = (s.prog[sd] || 0) + dt / GAME.capture * (bonusOf(sd).capture || 1); cheer(sd); } else s.prog[sd] = Math.max(0, (s.prog[sd] || 0) - dt / GAME.capture / 2);
+        if (present.length === 1 && present[0] === sd) { s.prog[sd] = (s.prog[sd] || 0) + dt / GAME.capture * capSpeed(here[sd]) * (bonusOf(sd).capture || 1); cheer(sd); } else s.prog[sd] = Math.max(0, (s.prog[sd] || 0) - dt / GAME.capture / 2);
         if (s.prog[sd] >= 1 && s.owner === -1) { s.prog.fill(0); setOwner(s, sd); }
       }
     } else {
       const own = s.owner, ens = players().filter(sd => sd !== own && here[sd]), en = ens[0] ?? -1;
       if ((ens.length || raidersAt(s, inside)) && !here[own]) {   // un rival o bandidos que asaltan este pueblo, sin defensores
-        s.lose += dt / (GAME.capture * 2) * (en >= 0 ? bonusOf(en).capture || 1 : 1); if (en >= 0) cheer(en);
+        s.lose += dt / (GAME.capture * 2) * (en >= 0 ? capSpeed(ens.reduce((a, sd) => a + here[sd], 0)) * (bonusOf(en).capture || 1) : 1); if (en >= 0) cheer(en);
         if (own === 0) raiseAlarm(p, `¡TE ESTÁN QUITANDO ${s.name}!`);
         if (s.lose >= 1) { s.lose = 0; setOwner(s, -1); }
       } else s.lose = Math.max(0, s.lose - dt / GAME.capture);
