@@ -94,6 +94,7 @@
 </div></div>
 <div id="loading"><div><b>GENERANDO MAPA...</b><p id="tip"></p></div></div>
 
+<script>if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));   // sin conexión: sw.js</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
 <!-- el código está en src/ (módulos ES). Con doble clic el navegador bloquea los módulos: usa un servidor local o la versión de un solo archivo (node tools/build.mjs → dist/imperium.html) -->
 <script type="module" src="src/main.js" onerror="document.getElementById('loading').textContent='ABRE dist/imperium.html O SIRVE LA CARPETA: python3 -m http.server'"></script>

@@ -45,7 +45,7 @@ export function damage(att, tgt, dmg) {
   if (tgt.side === 0 && !tgt.vis) raiseAlarm(tgt.pos, tgt.type === 'hero' ? '¡ATACAN A TU HÉROE!' : '¡ATACAN A TUS TROPAS!');
   if (att.vis || tgt.vis) sfx('hit', 0, hitKind(att));
   if (tgt.hp <= 0 && !tgt.dead) kill(tgt, att);
-  else if (tgt.side === 0 && att.pos && !att.dead && att.side !== 0) provoke(tgt, att);
+  else if (tgt.side === 0 && !sideState[0]?.ai && att.pos && !att.dead && att.side !== 0) provoke(tgt, att);   // solo las tropas del jugador (si el bando 0 lo lleva la IA, como en la simulación, le daba ventaja)
 }
 // respuesta a un ataque: la tropa quieta que recibe el golpe va a por el atacante y algunas compañeras quietas de cerca acuden a ayudar
 // (no interrumpe órdenes del jugador; si la persecución las aleja mucho de donde estaban, lo dejan)

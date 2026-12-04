@@ -3,7 +3,8 @@
 //  · geografías: duración, ventaja de lado y empates en cada una (con las mismas partidas)
 //  · dificultad: fácil contra normal, normal contra difícil y fácil contra difícil
 //  · personalidades: cada pareja de personalidades, en difícil
-// Uso: npm run build && npm run balance [-- --rounds=2 --workers=3 --min=25 --only=civs,geo,diff,pers]
+// · posición (--only=pos): misma civilización y personalidad en los dos lados, muchas semillas por geografía; mide solo la ventaja del oeste
+// Uso: npm run build && npm run balance [-- --rounds=2 --workers=3 --min=25 --only=civs,diff,pers,pos --geos=bosque,helado --seeds=12 --duels=normal-hard]
 // CHROME=ruta del navegador · THREE=ruta de three.module.min.js (sin acceso a la CDN) · deja dist/balance.json y docs/balance.md
 import { chromium } from 'playwright-core';
 import fs from 'fs';
@@ -25,9 +26,15 @@ if (ONLY.includes('civs')) for (let r = 0; r < ROUNDS; r++) for (let a = 0; a < 
   const geo = GEOS[(a * 3 + b * 5 + r * 7) % GEOS.length], seed = 1 + (rnd() * 99999 | 0), pers = PERS[(a + b + r) % PERS.length];
   for (const [c0, c1] of [[CIVS[a], CIVS[b]], [CIVS[b], CIVS[a]]]) jobs.push({ set: 'civs', geo, seed, civs: [c0, c1], diff: ['hard', 'hard'], pers: [pers, pers] });
 }
-if (ONLY.includes('diff')) for (const [d0, d1] of [['easy', 'normal'], ['normal', 'hard'], ['easy', 'hard']]) for (let k = 0; k < 8 * ROUNDS; k++) {
+const DUELS = arg('duels', 'easy-normal,normal-hard,easy-hard').split(',').map(d => d.split('-'));
+if (ONLY.includes('diff')) for (const [d0, d1] of DUELS) for (let k = 0; k < 8 * ROUNDS; k++) {
   const geo = GEOS[k % GEOS.length], seed = 1 + (rnd() * 99999 | 0), c = CIVS[k % CIVS.length], p = PERS[k % PERS.length];
   for (const sw of [0, 1]) jobs.push({ set: 'diff', geo, seed, civs: [c, c], diff: sw ? [d1, d0] : [d0, d1], pers: [p, p] });
+}
+const POSG = arg('geos', GEOS.join(',')).split(','), SEEDS = +arg('seeds', 6);
+if (ONLY.includes('pos')) for (const geo of POSG) for (let k = 0; k < SEEDS; k++) {
+  const seed = 1 + (rnd() * 99999 | 0), c = CIVS[(k * 5 + geo.length) % CIVS.length], p = PERS[k % PERS.length];
+  jobs.push({ set: 'pos', geo, seed, civs: [c, c], diff: ['hard', 'hard'], pers: [p, p] });
 }
 if (ONLY.includes('pers')) for (let a = 0; a < PERS.length; a++) for (let b = a + 1; b < PERS.length; b++) for (let k = 0; k < 3 * ROUNDS; k++) {
   const geo = GEOS[(a + b * 3 + k * 5) % GEOS.length], seed = 1 + (rnd() * 99999 | 0), c = CIVS[(a * 4 + b + k) % CIVS.length];
@@ -44,7 +51,8 @@ async function play(page, j) {
     let steps = 0; for (; steps < MIN * 60 * 20 && g.state === 'play'; steps++) g.step(1);
     const sp = g.spots, towns = [0, 1].map(sd => sp.filter(s => s.kind === 'town' && s.owner === sd).length), hp = [0, 1].map(sd => Math.max(0, Math.round(sp[sd].hp)));
     const done = g.state === 'end', score = sd => hp[sd] + towns[sd] * 120 + g.units.filter(u => u.side === sd).length * 10;
-    const winner = done ? (hp[0] <= 0 ? 1 : 0) : score(0) === score(1) ? -1 : score(0) > score(1) ? 0 : 1;
+    // al caer, la fortaleza pasa al conquistador con vida nueva: el perdedor es el bando que ya no es dueño de la suya (antes se miraba la vida y siempre ganaba el oeste)
+    const winner = done ? (sp[0].side === 0 ? 0 : 1) : score(0) === score(1) ? -1 : score(0) > score(1) ? 0 : 1;
     const st = g.stats;
     return { scen: g.scen, civs: g.civs(), done, winner, min: +(steps / 1200).toFixed(2), towns, hp, walls: [0, 1].map(sd => sp[sd].wallLvl || 0),
       gatesBroken: [0, 1].map(sd => g.dbg().gateList.filter(q => q.f.side === sd && q.hp <= 0).length), siege: [0, 1].map(sd => g.units.filter(u => u.side === sd && u.def.siege).length),
@@ -52,7 +60,8 @@ async function play(page, j) {
   }, [j, MIN]);
 }
 if (arg('limit')) jobs.splice(+arg('limit'));
-const results = []; let next = 0, t0 = Date.now();
+const REPORT = arg('report');   // --report=dist/balance.json: rehace el informe con partidas ya jugadas, sin jugar
+const results = REPORT ? JSON.parse(fs.readFileSync(REPORT, 'utf8')) : []; let next = REPORT ? jobs.length : 0, t0 = Date.now();
 const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 async function worker() {
   while (next < jobs.length) {
@@ -66,7 +75,7 @@ async function worker() {
   }
 }
 await Promise.all(Array.from({ length: WORKERS }, worker)); await browser.close();
-fs.mkdirSync('dist', { recursive: true }); fs.writeFileSync('dist/balance.json', JSON.stringify(results, null, 1));
+if (!REPORT) { fs.mkdirSync('dist', { recursive: true }); fs.writeFileSync('dist/balance.json', JSON.stringify(results, null, 1)); }
 
 // ---------- informe ----------
 const ok = results.filter(r => !r.fail), pct = (a, b) => b ? Math.round(a / b * 100) + ' %' : '—', avg = l => l.length ? (l.reduce((a, b) => a + b, 0) / l.length) : 0;
@@ -81,9 +90,9 @@ if (civG.length) {
   md += `\n### Enfrentamientos (victorias de la fila contra la columna)\n\n| | ${CIVS.map(c => NAME[c].slice(0, 4)).join(' | ')} |\n|---|${CIVS.map(() => '---').join('|')}|\n`;
   for (const a of CIVS) md += `| ${NAME[a]} | ${CIVS.map(b => { if (a === b) return '·'; const g = civG.filter(r => r.civs.includes(a) && r.civs.includes(b)); return `${g.filter(r => r.winner >= 0 && r.civs[r.winner] === a).length}/${g.length}`; }).join(' | ')} |\n`;
 }
-const geoG = ok.filter(r => r.set === 'civs' || r.set === 'pers');
+const geoG = ok.filter(r => r.set === 'civs' || r.set === 'pers' || r.set === 'pos');
 if (geoG.length) {
-  md += `\n## Geografías\n\nCon las partidas de civilizaciones y personalidades (mismo nivel en los dos lados). «Gana el oeste» mide la ventaja de posición: lo justo es ~50 %.\n\n| Geografía | Partidas | Gana el oeste | Acaban antes del límite | Duración media | Puertas derribadas / partida | Asedio en juego |\n|---|---|---|---|---|---|---|\n`;
+  md += `\n## Geografías\n\nCon las partidas de civilizaciones, personalidades y posición (mismo nivel en los dos lados). «Gana el oeste» mide la ventaja de posición: lo justo es ~50 %.\n\n| Geografía | Partidas | Gana el oeste | Acaban antes del límite | Duración media | Puertas derribadas / partida | Asedio en juego |\n|---|---|---|---|---|---|---|\n`;
   for (const geo of GEOS) { const g = geoG.filter(r => r.scen === geo); if (!g.length) continue;
     md += `| ${geo} | ${g.length} | ${pct(g.filter(r => r.winner === 0).length, g.filter(r => r.winner >= 0).length)} | ${pct(g.filter(r => r.done).length, g.length)} | ${avg(g.map(r => r.min)).toFixed(1)} | ${avg(g.map(r => r.gatesBroken[0] + r.gatesBroken[1])).toFixed(1)} | ${pct(g.filter(r => r.siege[0] + r.siege[1] > 0).length, g.length)} |\n`; }
   const other = geoG.filter(r => !GEOS.includes(r.scen)); if (other.length) md += `\n${other.length} partidas cayeron en el río de reserva (la geografía pedida no dio un mapa válido).\n`;
@@ -92,7 +101,7 @@ const dG = ok.filter(r => r.set === 'diff');
 if (dG.length) {
   md += `\n## Dificultad\n\nMisma civilización en los dos lados, cambiando de lado.\n\n| Duelo | Partidas | Gana el nivel superior | Duración media |\n|---|---|---|---|\n`;
   const L = { easy: 'Fácil', normal: 'Normal', hard: 'Difícil' }, rank = { easy: 0, normal: 1, hard: 2 };
-  for (const [a, b] of [['easy', 'normal'], ['normal', 'hard'], ['easy', 'hard']]) { const g = dG.filter(r => r.diff.includes(a) && r.diff.includes(b)), up = g.filter(r => r.winner >= 0 && rank[r.diff[r.winner]] > rank[r.diff[1 - r.winner]]).length;
+  for (const [a, b] of DUELS) { const g = dG.filter(r => r.diff.includes(a) && r.diff.includes(b)), up = g.filter(r => r.winner >= 0 && rank[r.diff[r.winner]] > rank[r.diff[1 - r.winner]]).length;
     md += `| ${L[a]} contra ${L[b]} | ${g.length} | ${pct(up, g.filter(r => r.winner >= 0).length)} | ${avg(g.map(r => r.min)).toFixed(1)} |\n`; }
 }
 const pG = ok.filter(r => r.set === 'pers');

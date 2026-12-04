@@ -36,7 +36,20 @@ for (const file of order) {
   bundle += `\n// ===== ${file} =====\n${aliases.length ? aliases.join('\n') + '\n' : ''}${code}`;
 }
 
+// Three.js va dentro del archivo, para que funcione sin conexión: el módulo de node_modules/three (npm install)
+// se envuelve en una función que devuelve sus exportaciones como el objeto THREE. Sin él, se queda la CDN del importmap.
+const threeFile = path.join(root, 'node_modules', 'three', 'build', 'three.module.min.js');
+let inlined = false;
+if (fs.existsSync(threeFile)) {
+  const three = fs.readFileSync(threeFile, 'utf8'), m = three.match(/export\s*\{([^}]*)\}\s*;?\s*$/);
+  if (!m) throw new Error('three.module.min.js: no encuentro su export final');
+  const props = m[1].split(',').map(p => { const [a, b] = p.trim().split(/\s+as\s+/); return `${b || a}:${a}`; }).join(',');
+  bundle = bundle.replace("import * as THREE from 'three';\n", `const THREE = (() => {\n${three.slice(0, m.index)}\nreturn Object.freeze({${props}});\n})();\n`);
+  inlined = true;
+} else console.warn('Aviso: falta node_modules/three (npm install): dist/imperium.html cargará Three.js de la CDN y necesitará conexión');
+
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+if (inlined) html = html.replace(/<script type="importmap">[\s\S]*?<\/script>\n?/, '');
 const css = fs.readFileSync(path.join(src, 'style.css'), 'utf8');
 html = html.replace('<link rel="stylesheet" href="src/style.css">', `<style>\n${css}</style>`);
 html = html.replace(/<!-- el código está en src\/[\s\S]*?<\/script>/, `<script type="module">\n${bundle}</script>`);
@@ -47,9 +60,10 @@ fs.writeFileSync(out, html);
 fs.cpSync(path.join(root, 'icons'), path.join(root, 'dist', 'icons'), { recursive: true });
 fs.cpSync(path.join(root, 'img'), path.join(root, 'dist', 'img'), { recursive: true });   // imágenes del menú (geografías)
 fs.copyFileSync(path.join(root, 'manifest.webmanifest'), path.join(root, 'dist', 'manifest.webmanifest'));
+fs.copyFileSync(path.join(root, 'sw.js'), path.join(root, 'dist', 'sw.js'));   // service worker: guarda el juego para jugar sin conexión (solo cuando se sirve por http)
 
 // comprobación de sintaxis del módulo resultante (detecta, por ejemplo, nombres repetidos entre módulos)
 const tmp = path.join(root, 'dist', '.check.mjs');
-fs.writeFileSync(tmp, bundle.replace("import * as THREE from 'three';", ''));
+fs.writeFileSync(tmp, inlined ? bundle : bundle.replace("import * as THREE from 'three';", ''));
 try { execFileSync(process.execPath, ['--check', tmp], { stdio: 'inherit' }); } finally { fs.unlinkSync(tmp); }
-console.log(`dist/imperium.html · ${order.length} módulos · ${Math.round(html.length / 1024)} KB`);
+console.log(`dist/imperium.html · ${order.length} módulos${inlined ? ' + three' : ''} · ${Math.round(html.length / 1024)} KB`);
