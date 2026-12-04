@@ -252,7 +252,7 @@ export function drawOverlay(dt) {
       const k = u.hp / u.maxHp;
       bar(t.x, t.y, hero ? 40 : 20, hero ? 4 : 3, k, k > .5 ? '#9ad86a' : k > .25 ? '#e8c870' : '#d83a4a');
       if (god) label(t.x, t.y - 4, uname(u.civ ?? u.side, 'god'), '#ffe9a0', '#0f0f1b', 7);
-      else if (hero) label(t.x, t.y - 4, u.chargeT > 0 ? '¡CARGA!' : 'HÉROE', u.chargeT > 0 ? '#e8c870' : TEAM[u.side].css, u.chargeT > 0 ? '#0f0f1b' : '#fff', 7);
+      else if (hero || u.title) label(t.x, t.y - 4, u.chargeT > 0 ? '¡CARGA!' : u.title || 'HÉROE', u.chargeT > 0 ? '#e8c870' : TEAM[u.side].css, u.chargeT > 0 ? '#0f0f1b' : '#fff', 7);
     }
     let px = t.x - (hero ? 26 : 16);
     if (u.rank) { pip(px, t.y + 1, RANKS[u.rank].css); px -= 9; }

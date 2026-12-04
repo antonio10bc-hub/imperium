@@ -527,6 +527,7 @@ function buildVoxels() {
       }
     }
   }
+  S.campRun?.names(spots, forts);   // campaña: nombres históricos de los pueblos
   // postes indicadores: a la salida de cada pueblo, junto a cada camino, con su nombre (la capa 2D lo escribe al acercar la cámara)
   signs = [];
   for (const s of spots) {

@@ -383,3 +383,34 @@ body.touch #tools #fullBtn{display:flex}
 
 /* revamp: quien prefiera menos movimiento no ve los rebotes de la interfaz */
 @media (prefers-reduced-motion:reduce){button{transition:none}#res b.bump,#res b.spend{animation:none}}
+/* ---------- Campaña ---------- */
+.mp.mid #campBtn{font-size:15px;padding:12px 0;letter-spacing:.06em;background:var(--pink);color:var(--paper)}
+.campp{background:var(--paper);color:var(--ink);border:3px solid var(--ink);box-shadow:0 6px 0 var(--ink);width:min(980px,94vw);max-height:92vh;overflow:auto;padding:18px 20px;font:400 12px/1.8 var(--font);display:flex;flex-direction:column;gap:12px}
+.campp header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.campp h2{margin:0;font:400 28px/1 var(--font);color:var(--pink)}
+.campsub{margin:0;color:var(--mute)}
+.camplist{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.chap{display:flex;flex-direction:column;align-items:stretch;gap:6px;text-align:left;padding:10px;min-height:170px;background:var(--paper2);font:400 11px/1.5 var(--font);white-space:normal}
+.chap .num{font-size:30px;line-height:1;color:var(--pink)}
+.chap b{font-weight:400;font-size:12px}
+.chap em{font-style:normal;color:var(--mute);font-size:10px}
+.chap .st{margin-top:auto;font-size:10px;color:#8a5a12}
+.chap.done{background:#e8f0d0} .chap.done .st{color:#3a8a4a}
+.chap.next{background:var(--yellow)}
+.chap:disabled{opacity:.55}
+.campp footer{display:flex;justify-content:flex-end} .campp footer button{font-size:10px;padding:6px 10px}
+.brief{max-width:640px;max-height:92vh;overflow:auto;line-height:1.9}
+.brief small{color:var(--mute);text-align:center} .brief em{font-style:normal;text-align:center;color:#8a5a12;margin-top:-8px}
+.brief h2{font-size:26px}
+#briefP p+p{margin-top:10px}
+.brief .goal{background:var(--paper2);border:2px solid var(--ink);padding:8px 10px}
+.brief .row2,#endCamp{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+#endCamp p{flex-basis:100%;margin:0;line-height:1.9;text-align:left}
+#pill{position:fixed;right:12px;top:58px;width:min(320px,70vw);background:var(--paper);color:var(--ink);border:3px solid var(--ink);box-shadow:0 5px 0 rgba(15,15,27,.7);padding:10px 12px;font:400 11px/1.6 var(--font);display:flex;flex-direction:column;gap:4px;cursor:pointer;z-index:5;animation:pillIn .35s ease-out}
+#pill small{color:var(--pink);font-size:9px;letter-spacing:.12em}
+#pill b{font-weight:400;font-size:13px;color:#8a5a12}
+#pill p{margin:0}
+@keyframes pillIn{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+@media (max-width:860px){.camplist{grid-template-columns:1fr 1fr} .chap{min-height:120px}}
+@media (max-height:500px){.mp.mid #campBtn{padding:6px 0;font-size:11px} #pill{top:46px;font-size:9px;line-height:1.5}}
+.brief .voice{align-self:center;font-size:10px;padding:6px 12px}

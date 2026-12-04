@@ -13,7 +13,10 @@ import { geoSlow, swampMounted } from './rules.js';
 // Cada combinación civilización + tipo + bando se construye una sola vez con cajas y se funde en una plantilla
 // (geometría con color por vértice + contorno). Cada tropa reutiliza esas geometrías: 2 mallas en lugar de ~50.
 const UNIT_TPL = new Map();
-function unitModel(type, side, body, civ = side) {   // construye las piezas del modelo en body; devuelve la altura de la cresta de rango
+// modelos especiales (campaña): SKINS[nombre](P, T, body) dibuja con P(w, h, d, color, x, y, z) y devuelve la altura de la cresta
+export const SKINS = {};
+function unitModel(type, side, body, civ = side, look = null) {   // construye las piezas del modelo en body; devuelve la altura de la cresta de rango
+  if (look && SKINS[look]) return SKINS[look]((...a) => part(body, ...a, true), TEAM[side], body);
   if (side < NEU && type in CIV_SLOT) {   // tropa de civilización
     civOf(civ)[type](body, TEAM[side].c);
     body.updateMatrixWorld(true); return new THREE.Box3().setFromObject(body).max.y + .16;
@@ -80,10 +83,10 @@ function unitModel(type, side, body, civ = side) {   // construye las piezas del
   }
   return crestY;
 }
-function unitTemplate(type, side, cv = side) {
-  const civ = side < NEU && type in CIV_SLOT ? civOf(cv).id : '-', key = civ + '|' + type + '|' + side;
+function unitTemplate(type, side, cv = side, skin = null) {
+  const civ = side < NEU && type in CIV_SLOT ? civOf(cv).id : '-', key = civ + '|' + type + '|' + side + '|' + (skin || '');
   let t = UNIT_TPL.get(key); if (t) return t;
-  const body = new THREE.Group(), crestY = unitModel(type, side, body, cv), { fill, hull } = collectParts(body);
+  const body = new THREE.Group(), crestY = unitModel(type, side, body, cv, skin), { fill, hull } = collectParts(body);
   t = { crestY, team: TEAM[side].c, base: fill.map(m => m.material.color.getHex()), geo: [mergeBoxes(fill, body, true)], hull: mergeBoxes(hull, body, false) };
   UNIT_TPL.set(key, t); return t;
 }
@@ -97,8 +100,8 @@ export function unitGeo(t, rank) {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3, true)); g.boundingSphere = g0.boundingSphere;
   return (t.geo[rank] = g);
 }
-function buildUnit(type, side, parent = world, civ = side) {
-  const t = unitTemplate(type, side, civ), g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+function buildUnit(type, side, parent = world, civ = side, skin = null) {
+  const t = unitTemplate(type, side, civ, skin), g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const mesh = new THREE.Mesh(t.geo[0], VCMAT); body.add(mesh, new THREE.Mesh(t.hull, HULLMAT));
   const crest = new THREE.Group(); part(crest, .18, .18, .18, 0xffffff, 0, t.crestY, 0); crest.visible = false; body.add(crest);
   const sh = new THREE.Mesh(discGeo(.62, 20), basic(0x0f0f1b, .28)); sh.rotation.x = -Math.PI / 2; sh.position.y = .03; g.add(sh);
@@ -188,9 +191,9 @@ export function spawnUnit(side, type, at = BARR0, city = side) {
   return u;
 }
 // rid: sorteo propio de cada tropa para repartirla entre objetivos (la IA). No se usa el id: los dos bandos reclutan a la vez y cada uno acababa con ids de la misma paridad
-export function spawnAt(side, type, x, z, ang = Math.random() * 6.28, civ = side) {   // civ: civilización de la tropa (la de la ciudad que la produce)
+export function spawnAt(side, type, x, z, ang = Math.random() * 6.28, civ = side, skin = null) {   // civ: civilización de la tropa (la de la ciudad que la produce)
   const def = defOf(civ, type), n = nearestNode(x, z);
-  const parts = buildUnit(type, side, world, civ);
+  const parts = buildUnit(type, side, world, civ, skin);
   const u = { id: ++uid, rid: Math.random(), side, civ, type, def, hp: def.hp, maxHp: def.hp, node: n, pos: new THREE.Vector3(cellX(n), HM[n], cellZ(n)), fwd: new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang)),
     cd: 0, think: 0, enemy: null, bob: Math.random() * 6, lunge: 0, flash: 0, block: 0, order: null, leader: null, escort: [], combatT: 0, lastHit: -9, healT: 0,
     chargeT: 0, chargeCd: 6, kills: 0, rank: 0, ...parts };

@@ -16,6 +16,7 @@ import { bake, basic, part, world } from './render.js';
 import { visibleAt } from './fog.js';
 import { R } from './rules.js';
 import { critter, setAmbience } from './audio.js';
+import { S } from './state.js';
 
 // ---------- clima ----------
 const KIND = { oasis: 'sand', cordillera: 'snow', helado: 'snow', lago: 'ash' };
@@ -173,11 +174,11 @@ export function setupAmbient() {
   }
   for (let z = 1; z < MD - 1; z++) for (let x = 1; x < MW - 1; x++) { const i = idx(x, z); if (HM[i] > 0) continue; if (N4.some(([a, b]) => hAt(x + a, z + b) > 0)) shore.push(i); else if (!N4.some(([a, b]) => hAt(x + a * 3, z + b * 3) > 0)) deep.push(i); }
   // elementos propios: lejos de las fortalezas, los pueblos, los caminos y entre sí
-  const r = rngOf(seed * 3 + 7), placed = [], keys = geoR?.mix || [scen], blockCells = [];
-  for (const key of keys) for (const [model, where, n] of PLACES[key] || []) {
+  const CH = S.campRun?.ch, r = rngOf(seed * 3 + 7), placed = [], keys = geoR?.mix || [scen], blockCells = [];   // CH: capítulo de la campaña (elementos e hito propios)
+  for (const key of CH ? ['campaña'] : keys) for (const [model, where, n] of (CH ? CH.places : PLACES[key]) || []) {
     for (let k = 0, tries = 0; k < n && tries < 2500; tries++) {
       const x = 2 + (r() * (MW - 4) | 0), z = 2 + (r() * (MD - 4) | 0), i = idx(x, z);
-      if (geoR?.mix && (x < geoR.seam(z)) !== (key === geoR.mix[0])) continue;
+      if (!CH && geoR?.mix && (x < geoR.seam(z)) !== (key === geoR.mix[0])) continue;
       if (!WHERE[where](x, z, i) || (roadCell && roadCell[i]) || (where !== 'water' && !footOK(x, z, model))) continue;
       if (forts.some(f => Math.hypot(f.x - x, f.z - z) < 34) || spots.some(s => Math.hypot(s.x - x, s.z - z) < 13) || placed.some(p => Math.hypot(p[0] - x, p[1] - z) < 18)) continue;
       const g = new THREE.Group(); LM[model](g); bake(g);
@@ -186,7 +187,7 @@ export function setupAmbient() {
       if (where !== 'water') for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const j = idx(x + dx, z + dz); if (walk[j]) { blocked[j] = 1; blockCells.push(j); } }   // no se atraviesan
     }
   }
-  { const [model, where] = GRAND[keys[0]] || GRAND.rio, wide = (x, z) => [[-3, -3], [3, -3], [-3, 3], [3, 3], [0, 0]].filter(([a, b]) => { const j = idx(Math.min(MW - 1, Math.max(0, x + a)), Math.min(MD - 1, Math.max(0, z + b))); return where === 'water' ? HM[j] <= 0 : Math.abs(HM[j] - HM[idx(x, z)]) <= 1 && HM[j] > 0; }).length >= (['coast', 'beach', 'bank', 'edge', 'gorge'].includes(where) ? 3 : 5);   // en la orilla basta con que casi todo sea tierra
+  { const [model, where] = CH?.grand || GRAND[keys[0]] || GRAND.rio, wide = (x, z) => [[-3, -3], [3, -3], [-3, 3], [3, 3], [0, 0]].filter(([a, b]) => { const j = idx(Math.min(MW - 1, Math.max(0, x + a)), Math.min(MD - 1, Math.max(0, z + b))); return where === 'water' ? HM[j] <= 0 : Math.abs(HM[j] - HM[idx(x, z)]) <= 1 && HM[j] > 0; }).length >= (['coast', 'beach', 'bank', 'edge', 'gorge'].includes(where) ? 3 : 5);   // en la orilla basta con que casi todo sea tierra
     for (let tries = 0; tries < 6000; tries++) {   // el gran hito: en el centro del mapa si puede ser, para que se vea en la partida
       const x = 6 + (r() * (MW - 12) | 0), z = 6 + (r() * (MD - 12) | 0), i = idx(x, z);
       if (Math.abs(x - MW / 2) > MW * (.2 + tries / 12000) || !WHERE[where](x, z, i) || !wide(x, z) || (where !== 'water' && !footOK(x, z, model, ['coast', 'beach', 'bank', 'edge', 'gorge'].includes(where) ? 9 : 0))) continue;
@@ -200,4 +201,6 @@ export function setupAmbient() {
   landmarks = placed;
 }
 let landmarks = [];
+// la campaña añade sus propios elementos e hitos (con su medio ancho en casillas)
+export function addLandmarks(small, grand, foot) { Object.assign(LM, small); Object.assign(GRAND_LM, grand); Object.assign(LM_FOOT, foot); }
 export const ambientInfo = () => ({ weather: { ...WEA }, shore: shore.length, deep: deep.length, flock: !!flock, landmarks });
