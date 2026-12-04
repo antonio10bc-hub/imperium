@@ -62,6 +62,8 @@ export function groundAt(x, y, loose) {
   if (!loose && (px < 0 || pz < 0 || px >= MW || pz >= MD)) return null;
   return { x: px, z: pz };
 }
+// la tropa que más pesa en una orden (para su acuse: pasos, cascos o ruedas): el héroe o el dios si van, si no la más numerosa
+const lead = list => { const c = {}; for (const u of list) { if (u.type === 'hero' || u.type === 'god') return u.type; c[u.type] = (c[u.type] || 0) + 1; } return Object.keys(c).sort((a, b) => c[b] - c[a])[0]; };
 // punto de reunión de cada edificio que produce (cuartel, salón de héroes y templo); su banderín lleva el color del icono del edificio
 export const RALLY_BLD = { barracks: '#8ad8f0', altar: '#e8c870', temple: '#f4f4e8' };
 function setRally(g) {
@@ -69,14 +71,14 @@ function setRally(g) {
   let f = S.rallyFlag[key];
   if (!f) { f = S.rallyFlag[key] = new THREE.Group(); part(f, .1, 2, .1, 0x8a5a34, 0, 1, 0); part(f, .8, .5, .08, 0x2f7bff, .45, 1.7, 0); part(f, .3, .3, .1, parseInt(RALLY_BLD[k].slice(1), 16), .45, 1.7, .06, false); world.add(f); }
   f.position.set(g.x, surfY(g.x, g.z), g.z);
-  ping(f.position, '#3a6ad8'); sfx('cmd'); toast(`PUNTO DE REUNIÓN ${{ barracks: 'DEL CUARTEL', altar: 'DE LOS HÉROES', temple: 'DEL DIOS' }[k]} FIJADO`);
+  ping(f.position, '#3a6ad8'); sfx('rally'); toast(`PUNTO DE REUNIÓN ${{ barracks: 'DEL CUARTEL', altar: 'DE LOS HÉROES', temple: 'DEL DIOS' }[k]} FIJADO`);
 }
 // orden sobre la fortaleza rival (asalto), un pueblo ajeno (conquista) o un punto del suelo (mover); la usan el mapa y el minimapa
 function orderTo(list, sp, g, attack, face = null) {
-  if (sp && sp.kind === 'base' && sp.side !== 0) { const tgt = sp; for (const u of list) u.order = { type: 'siege', s: tgt }; ping(spotPos(tgt), '#d83a4a'); sfx('cmd'); toast('¡AL ASALTO DE LA FORTALEZA!'); track('order', { type: 'siege' }); return; }
+  if (sp && sp.kind === 'base' && sp.side !== 0) { const tgt = sp; for (const u of list) u.order = { type: 'siege', s: tgt }; ping(spotPos(tgt), '#d83a4a'); sfx('assault'); toast('¡AL ASALTO DE LA FORTALEZA!'); track('order', { type: 'siege' }); return; }
   if (sp && sp.kind === 'bridge' && sp.built) { for (const u of list) u.order = { type: 'demolish', b: sp }; ping(new THREE.Vector3(sp.x, sp.hb, sp.z), '#d83a4a'); sfx('cmd'); toast('¡A DERRIBAR EL PUENTE!'); return; }   // derribar un puente
-  if (sp && sp.kind === 'town' && sp.owner !== 0) { const k = spots.indexOf(sp); for (const u of list) u.order = { type: 'capture', k }; ping(spotPos(sp), '#e8c870'); sfx('cmd'); track('order', { type: 'capture' }); return; }
-  orderMove(list, g.x, g.z, true, attack, face); sfx('cmd'); track('order', { type: attack ? 'amove' : 'move', face: !!face });
+  if (sp && sp.kind === 'town' && sp.owner !== 0) { const k = spots.indexOf(sp); for (const u of list) u.order = { type: 'capture', k }; ping(spotPos(sp), '#e8c870'); sfx('cmd', 0, lead(list)); track('order', { type: 'capture' }); return; }
+  orderMove(list, g.x, g.z, true, attack, face); sfx('cmd', 0, lead(list)); track('order', { type: attack ? 'amove' : 'move', face: !!face });
 }
 // orden con orientación: van al punto donde empezó el arrastre y miran hacia donde terminó
 function faceCommand(d, x, y) {
@@ -105,7 +107,7 @@ export function command(x, y, attack = false, face = null) {
     const f = bfs([nearestNode(gt.x, gt.z)]); for (const u of gk) u.order = { type: 'gate', g: gt, f }; if (gr.length) orderMove(gr, gt.x, gt.z, true, false);
     ping(new THREE.Vector3(gt.x, surfY(gt.x, gt.z) + .5, gt.z), '#d83a4a'); sfx('cmd'); track('order', { type: 'gate' }); return;
   }
-  if (eu) { for (const u of list) u.order = { type: 'attack', target: eu }; ping(eu.pos, '#d83a4a'); sfx('cmd'); track('order', { type: 'attack' }); return; }
+  if (eu) { for (const u of list) u.order = { type: 'attack', target: eu }; ping(eu.pos, '#d83a4a'); sfx('cmd', 0, lead(list)); track('order', { type: 'attack' }); return; }
   const sp = pickSpot(x, y), g = sp ? { x: sp.x, z: sp.z } : groundAt(x, y); if (!g) return;
   if (!sp && !attack && GEOT[cellOf(g.x, g.z)] === 1 && startChop(g.x, g.z, list)) { sfx('cmd'); return; }   // bosque denso: talarlo
   orderTo(list, sp, g, attack, face);

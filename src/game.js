@@ -59,7 +59,7 @@ export function startRitual(side, c) {
   st.gold -= GAME.ritualCost; c = cityOk(side, c); st.ritual = { state: 'ritual', t: GAME.ritualTime, c };
   burst(spotPos(spots[TEMP0 + c], 1), [0xffe9a0, 0xffffff], 20, 2.5, 6, 1, .24);
   if (side === 0) { sfx('ritual'); toast('EL RITUAL HA COMENZADO EN EL TEMPLO', 'good', spots[TEMP0]); track('ritual_start'); refreshPanel(); }
-  else toast('EL RIVAL HA COMENZADO UN RITUAL EN SU TEMPLO', 'bad');
+  else { toast('EL RIVAL HA COMENZADO UN RITUAL EN SU TEMPLO', 'bad'); sfx('ritual', side); }
   return true;
 }
 export function summonGod(side) {
@@ -92,7 +92,7 @@ function updateProduction(dt) {
       q[0].t -= dt;
       if (q[0].t <= 0) {
         const it = q.shift(), c = cityOk(side, it.c), u = spawnUnit(side, it.type, BARR0, c); statMade(side);
-        if (side === 0) { sfx('ready'); floatText(spotPos(spots[BARR0 + c], 4.5), uname(0, it.type) + ' LISTO', '#8ad8f0', 9); refreshPanel(); }
+        if (side === 0) { sfx('ready', 0, it.type); floatText(spotPos(spots[BARR0 + c], 4.5), uname(0, it.type) + ' LISTO', '#8ad8f0', 9); refreshPanel(); }
         burst(u.pos, [0xffffff, TEAM[side].l], 6, 1.5, 2, .4, .16);
       }
     }
@@ -171,7 +171,7 @@ export function startGame() {
     return { side: sd, civ: c, css: TEAM[sd].css, me: sd === 0, sub: sd === 0 ? (b ? b.name : '') : `${leaderOf(sd)}${ai?.P?.name ? ' · ' + ai.P.name : ''}` }; });
   showVersus({ players: players_, geo: geoR?.mix ? geoR.mix[0] : scen, geoName: GEO.NAME[scen] }, beginGame);
 }
-function beginGame() { startMusic(); $('ui').classList.remove('hidden-ui'); state = 'play'; startIntro(); $('miniWrap').dataset.tip = GEO.NAME[scen] + ': ' + (GEO.DESC[scen] || ''); toast('MAPA: ' + GEO.NAME[scen] + (geoR?.mix ? ': ' + geoR.mix.map(k => GEO.NAME[k]).join(' + ') : '')); { const b = BONUS[civOf(0).id]; if (b) toast(`${civOf(0).name} · ${b.name}: ${b.text.toUpperCase()}`, 'good'); } resetFog(true); S.selBld = null; S.selSpot = null; updateCtx(); track('game_start', { seed, diff: S.diff, map: scen }); }
+function beginGame() { startMusic(); sfx('start'); $('ui').classList.remove('hidden-ui'); state = 'play'; startIntro(); $('miniWrap').dataset.tip = GEO.NAME[scen] + ': ' + (GEO.DESC[scen] || ''); toast('MAPA: ' + GEO.NAME[scen] + (geoR?.mix ? ': ' + geoR.mix.map(k => GEO.NAME[k]).join(' + ') : '')); { const b = BONUS[civOf(0).id]; if (b) toast(`${civOf(0).name} · ${b.name}: ${b.text.toUpperCase()}`, 'good'); } resetFog(true); S.selBld = null; S.selSpot = null; updateCtx(); track('game_start', { seed, diff: S.diff, map: scen }); }
 export function endGame(win, surrender = false) {
   state = 'end'; $('menu').hidden = true; S.menuOpen = false; $('ui').classList.add('hidden-ui'); $('toast').hidden = true; $('pause').hidden = true;
   const s = win ? (lastFallen || spots[BASE1]) : spots[BASE0];
@@ -280,6 +280,7 @@ function castleDefense(dt) {
       sh.cd = GAME.wallCd * WALL_LV.cd[lv]; const from = new THREE.Vector3(sh.x, sh.arch.g.position.y + 1, sh.z), src = { side: own, vis: seenAt(from), def: {} };
       sh.arch.g.rotation.y = Math.atan2(best.pos.x - sh.x, best.pos.z - sh.z);   // el arquero se gira hacia el más cercano
       for (const [, u] of foes.slice(0, WALL_LV.targets[lv])) { shoot(from, u.pos, 0); damage(src, u, GAME.wallDmg * WALL_LV.dmg[lv]); }
+      if (src.vis) sfx('volley');
     }
   }
 }
@@ -289,7 +290,7 @@ export function upgradeWall(side, c = homeOf(side)) {   // c: ciudad cuya murall
   if (state !== 'play' || b.side !== side || lv >= 3 || st.gold < WALL_LV.cost[lv + 1]) { if (side === 0) sfx('deny'); return false; }
   st.gold -= WALL_LV.cost[lv + 1]; b.wallLvl = lv + 1; const f = forts[c]; wallLevelLook(f, b.wallLvl);
   for (const sh of f.shooters || []) burst(new THREE.Vector3(sh.x, sh.arch.g.position.y + 1, sh.z), [RANKS[b.wallLvl].hex, 0xffffff], 5, 2, 3, .6, .18);
-  if (side === 0) { sfx('upgrade'); toast(`MURALLA DE ${RANKS[b.wallLvl].name}: SUS ARQUEROS DISPARAN MÁS FUERTE Y MÁS LEJOS`, 'good', b); addMoment('MURALLA DE ' + RANKS[b.wallLvl].name); refreshPanel(); }
+  if (side === 0) { sfx('upgrade', 0, 'wall'); toast(`MURALLA DE ${RANKS[b.wallLvl].name}: SUS ARQUEROS DISPARAN MÁS FUERTE Y MÁS LEJOS`, 'good', b); addMoment('MURALLA DE ' + RANKS[b.wallLvl].name); refreshPanel(); }
   return true;
 }
 function updateTowns(dt) {
@@ -316,7 +317,7 @@ function updateTowns(dt) {
       if (!s.camp && s.owner >= 0 && (s.towerCd -= dt) <= 0) {
         let best = null, bd = towerRange(s);
         for (const u of UGRID.near(p.x, p.z, bd, _nearTown)) if (u.side !== s.owner) { const d = u.pos.distanceTo(p); if (d < bd) { bd = d; best = u; } }
-        if (best) { s.towerCd = s.watch ? GAME.watchCd : GAME.towerCd; shoot(s.tower, best.pos, 0); damage({ side: s.owner, vis: s.vis, def: {} }, best, towerDmg(s)); }
+        if (best) { s.towerCd = s.watch ? GAME.watchCd : GAME.towerCd; shoot(s.tower, best.pos, 0); if (s.vis) sfx('volley'); damage({ side: s.owner, vis: s.vis, def: {} }, best, towerDmg(s)); }
       }
     }
   }
@@ -332,7 +333,7 @@ export function updateGame(dt) {
     const a = arrows[i]; a.t += dt * (a.sp || 4); const k = Math.max(0, Math.min(1, a.t));   // t < 0: bala de una ráfaga que aún no ha salido
     a.m.position.copy(a.a).lerp(a.b, k); a.m.position.y += Math.sin(k * Math.PI) * (a.arc || 1.2);
     if (a.stone) a.m.rotation.x += dt * 6; else a.m.lookAt(a.b);
-    if (a.t >= 1) { a.onHit?.(); if (a.stone && a.m.visible) burst(a.b, [0x8a7a68, 0x6a6266], 6, 2.5, 3, .5, .2); dropBox(a.m); arrows.splice(i, 1); }
+    if (a.t >= 1) { a.onHit?.(); if (a.stone && a.m.visible) { burst(a.b, [0x8a7a68, 0x6a6266], 6, 2.5, 3, .5, .2); sfx('stone'); } dropBox(a.m); arrows.splice(i, 1); }
   }
   alarm.cool -= dt;
   for (let c = 0; c < NP; c++) if (spots[c].hp <= 0) conquer(c);
